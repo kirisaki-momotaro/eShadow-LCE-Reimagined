@@ -20,8 +20,8 @@ sudo apt install git make clang cmake ninja-build pkg-config libgtk-3-dev libstd
 Run these commands in a terminal or PowerShell.
 
 ```sh
-git clone https://github.com/kirisaki-momotaro/eShadow-LCE-V2.git
-cd eShadow-LCE-V2
+git clone https://github.com/kirisaki-momotaro/eShadow-LCE-Reimagined.git
+cd eShadow-LCE-Reimagined
 flutter doctor -v
 flutter pub get
 ```
