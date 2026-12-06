@@ -194,33 +194,35 @@ class _RigEditorState extends State<RigEditor> {
   Widget build(BuildContext context) {
     final labels = RigStrings(Localizations.localeOf(context));
     final colors = Theme.of(context).colorScheme;
-    final panel = DecoratedBox(
-      decoration: BoxDecoration(
-        color: colors.surface,
-        borderRadius: BorderRadius.circular(9),
-        border: Border.all(color: colors.outlineVariant),
-      ),
-      child: Padding(
-        padding: const EdgeInsets.all(18),
-        child: widget.joints ? _jointTools(labels) : _cutTools(labels),
-      ),
-    );
 
     return LayoutBuilder(
       builder: (context, constraints) {
         final wide =
             constraints.maxWidth >= 820 && constraints.maxHeight >= 440;
+        final shortCut =
+            !wide &&
+            !widget.joints &&
+            constraints.maxWidth >= 520 &&
+            constraints.maxHeight < 600;
         final inset = wide ? 28.0 : 16.0;
-        final height = wide
+        const topInset = 12.0;
+        const trayGap = 8.0;
+        final workspaceHeight = wide
             ? math.min(540.0, constraints.maxHeight - inset - 138)
             : math.min(390.0, constraints.maxWidth * .66);
-        final workspace = Column(
-          crossAxisAlignment: CrossAxisAlignment.stretch,
-          children: [
-            _workSurface(labels, colors, height),
-            if (_draft.pieces.isNotEmpty) ...[
-              const SizedBox(height: 8),
-              RigPieceStrip(
+        // A wrapping wizard header can leave less height on a short window.
+        final height = shortCut
+            ? math.min(
+                workspaceHeight,
+                math.max(
+                  160.0,
+                  constraints.maxHeight - topInset - inset - trayGap - 48,
+                ),
+              )
+            : workspaceHeight;
+        final tray = _draft.pieces.isEmpty
+            ? null
+            : RigPieceStrip(
                 pieces: _draft.pieces,
                 image: _photo,
                 sourceSize: _sourceSize,
@@ -230,12 +232,43 @@ class _RigEditorState extends State<RigEditor> {
                     ? null
                     : (piece) => setState(() => _selectedPiece = piece),
                 onRemove: widget.joints ? null : _removePiece,
-              ),
+              );
+        final undoBesideTray = shortCut && tray != null;
+        final workspace = Column(
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: [
+            _workSurface(labels, colors, height),
+            if (tray != null) ...[
+              const SizedBox(height: trayGap),
+              if (undoBesideTray)
+                Row(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Expanded(child: tray),
+                    const SizedBox(width: 12),
+                    _cutAction(labels),
+                  ],
+                )
+              else
+                tray,
             ],
           ],
         );
+        final panel = DecoratedBox(
+          decoration: BoxDecoration(
+            color: colors.surface,
+            borderRadius: BorderRadius.circular(9),
+            border: Border.all(color: colors.outlineVariant),
+          ),
+          child: Padding(
+            padding: const EdgeInsets.all(18),
+            child: widget.joints
+                ? _jointTools(labels)
+                : _cutTools(labels, showAction: !undoBesideTray),
+          ),
+        );
         return Padding(
-          padding: EdgeInsets.fromLTRB(inset, 12, inset, inset),
+          padding: EdgeInsets.fromLTRB(inset, topInset, inset, inset),
           child: wide
               ? Row(
                   crossAxisAlignment: CrossAxisAlignment.start,
@@ -343,28 +376,29 @@ class _RigEditorState extends State<RigEditor> {
     );
   }
 
-  Widget _cutTools(RigStrings labels) => Column(
+  Widget _cutTools(RigStrings labels, {required bool showAction}) => Column(
     crossAxisAlignment: CrossAxisAlignment.start,
     children: [
       _instruction(labels.cutHint),
-      const SizedBox(height: 8),
+      if (_invalid || showAction) const SizedBox(height: 8),
       if (_invalid) _error(labels.outlineError),
-      if (_draft.pieces.isEmpty)
-        OutlinedButton(
+      if (showAction) _cutAction(labels),
+    ],
+  );
+
+  Widget _cutAction(RigStrings labels) => _draft.pieces.isEmpty
+      ? OutlinedButton(
           onPressed: () => _changed(() {
             _draft.useWholeImage(_nextPieceName(labels));
             _clearOutline();
           }),
           child: Text(labels.wholeImage),
         )
-      else
-        OutlinedButton.icon(
+      : OutlinedButton.icon(
           onPressed: () => _removePiece(_draft.pieces.length - 1),
           icon: const Icon(Icons.undo),
           label: Text(labels.undoCut),
-        ),
-    ],
-  );
+        );
 
   Widget _jointTools(RigStrings labels) => Column(
     crossAxisAlignment: CrossAxisAlignment.start,

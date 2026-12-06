@@ -76,7 +76,7 @@ flowchart LR
 
 1. Choose **Figures → Create a figure** and drop a JPEG or PNG onto the builder. Give the figure a name. Use **Crop photo** if needed.
 2. Keep the original or choose **Remove background**. Under **Clean up**, erase leftover background or brush back a detail you want to keep. All processing happens on the device.
-3. Draw around each moving piece and lift to add it to the tray. Tap a thumbnail to highlight its outline on the drawing. Use the × on that thumbnail to remove the piece and cut it again. A one-piece puppet can use the whole image.
+3. Draw around each moving piece and lift to add it to the tray. Tap a thumbnail to highlight its outline on the drawing. Use the × on that thumbnail to remove the piece and cut it again. On short windows, **Undo last cut** sits beside the tray. A one-piece puppet can use the whole image.
 4. Drag pieces together and tap where they overlap to add a joint. Tap a joint to remove it. Moving a piece brings it forward. Right-click it or press and hold to send it behind the others. **Back** and **Next** preserve the draft. Save the connected puppet to your library.
 
 To create scenery, start from **Scenery**. Import and clean up the image, then save it as a backdrop or movable prop.
