@@ -22,180 +22,193 @@ class StageInspector extends StatelessWidget {
   Widget build(BuildContext context) {
     final locale = Localizations.localeOf(context);
     final labels = StudioStrings(locale);
-    final colors = Theme.of(context).colorScheme;
-    final scroll = ScrollConfiguration.of(context);
+    final theme = Theme.of(context);
+    final frame = theme.colorScheme.primary;
+    final ink = theme.colorScheme.onPrimary;
     return Material(
-      color: colors.surface,
-      child: DecoratedBox(
-        decoration: BoxDecoration(
-          border: Border(bottom: BorderSide(color: colors.outlineVariant)),
-        ),
+      color: frame,
+      child: SizedBox(
+        height: 52,
+        width: double.infinity,
         child: Center(
-          child: ConstrainedBox(
-            constraints: const BoxConstraints(maxWidth: 680),
-            child: Padding(
-              padding: const EdgeInsets.symmetric(horizontal: 12),
-              child: SizedBox(
-                height: 52,
-                child: ListenableBuilder(
-                  listenable: controller,
-                  builder: (context, child) {
-                    final backdrop = controller.backdrop;
-                    final active = controller.selectedItem;
-                    final scenery = controller.hasSelectedScenery;
-                    final pinned = controller.selectedSceneryPinned;
-                    final editable = active != null && !pinned;
-                    void resize(double factor) {
-                      if (scenery) {
-                        controller.scaleSelectedScenery(factor);
-                      } else if (controller.selectedObject case final figure?) {
-                        controller.scaleFigure(figure, factor);
-                      }
-                    }
+          child: ListenableBuilder(
+            listenable: controller,
+            builder: (context, _) {
+              final active = controller.selectedItem;
+              final scenery = controller.hasSelectedScenery;
+              final pinned = controller.selectedSceneryPinned;
+              void resize(double factor) {
+                if (scenery) {
+                  controller.scaleSelectedScenery(factor);
+                } else if (controller.selectedObject case final figure?) {
+                  controller.scaleFigure(figure, factor);
+                }
+              }
 
-                    return LayoutBuilder(
-                      builder: (context, constraints) => Row(
+              return ScrollConfiguration(
+                behavior: ScrollConfiguration.of(context).copyWith(
+                  dragDevices: {
+                    ...ScrollConfiguration.of(context).dragDevices,
+                    PointerDeviceKind.mouse,
+                  },
+                ),
+                child: SingleChildScrollView(
+                  scrollDirection: Axis.horizontal,
+                  padding: const EdgeInsets.symmetric(horizontal: 8),
+                  child: Material(
+                    color: const Color(0xff2b2b2b),
+                    shape: const StadiumBorder(
+                      side: BorderSide(color: Color(0xff545454)),
+                    ),
+                    clipBehavior: Clip.antiAlias,
+                    child: IconButtonTheme(
+                      data: IconButtonThemeData(
+                        style: IconButton.styleFrom(
+                          foregroundColor: ink,
+                          disabledForegroundColor: Colors.white38,
+                          iconSize: 19,
+                          minimumSize: const Size(44, 44),
+                        ),
+                      ),
+                      child: Row(
+                        mainAxisSize: MainAxisSize.min,
                         children: [
-                          SizedBox(
-                            width: (constraints.maxWidth * .4).clamp(
-                              104.0,
-                              250.0,
-                            ),
-                            child: PopupMenuButton<VoidCallback>(
-                              tooltip: labels.selectStageItem,
-                              position: PopupMenuPosition.under,
-                              enabled:
-                                  backdrop != null ||
-                                  controller.objects.isNotEmpty,
-                              onSelected: (select) {
-                                select();
-                                onSelectionChanged?.call();
-                              },
-                              itemBuilder: (context) => [
-                                if (backdrop != null)
-                                  CheckedPopupMenuItem(
-                                    value: controller.selectBackdrop,
-                                    checked: controller.backdropSelected,
-                                    child: Text(backdrop.nameFor(locale)),
-                                  ),
-                                for (final object in controller.objects)
-                                  CheckedPopupMenuItem(
-                                    value: () =>
-                                        controller.selectObject(object),
-                                    checked:
-                                        controller.selectedObject == object,
-                                    child: Text(object.item.nameFor(locale)),
-                                  ),
-                              ],
-                              child: Padding(
-                                padding: const EdgeInsets.symmetric(
-                                  horizontal: 10,
-                                  vertical: 14,
+                          PopupMenuButton<VoidCallback>(
+                            tooltip: labels.selectStageItem,
+                            position: PopupMenuPosition.under,
+                            enabled: controller.items.isNotEmpty,
+                            onSelected: (select) {
+                              select();
+                              onSelectionChanged?.call();
+                            },
+                            itemBuilder: (context) => [
+                              if (controller.backdrop case final backdrop?)
+                                CheckedPopupMenuItem(
+                                  value: controller.selectBackdrop,
+                                  checked: controller.backdropSelected,
+                                  child: Text(backdrop.nameFor(locale)),
                                 ),
+                              for (final object in controller.objects)
+                                CheckedPopupMenuItem(
+                                  value: () => controller.selectObject(object),
+                                  checked: controller.selectedObject == object,
+                                  child: Text(object.item.nameFor(locale)),
+                                ),
+                            ],
+                            child: Padding(
+                              padding: const EdgeInsets.symmetric(
+                                horizontal: 14,
+                              ),
+                              child: SizedBox(
+                                height: 44,
                                 child: Row(
+                                  mainAxisSize: MainAxisSize.min,
                                   children: [
-                                    Expanded(
+                                    if (active != null) ...[
+                                      SizedBox.square(
+                                        dimension: 26,
+                                        child: Image(
+                                          image: active.thumbnailProvider,
+                                          fit: BoxFit.contain,
+                                        ),
+                                      ),
+                                      const SizedBox(width: 8),
+                                    ],
+                                    ConstrainedBox(
+                                      constraints: const BoxConstraints(
+                                        maxWidth: 168,
+                                      ),
                                       child: Text(
                                         active?.nameFor(locale) ??
                                             labels.selectStageItem,
                                         maxLines: 1,
                                         overflow: TextOverflow.ellipsis,
+                                        style: theme.textTheme.labelLarge
+                                            ?.copyWith(color: ink),
                                       ),
                                     ),
-                                    const SizedBox(width: 4),
-                                    const Icon(Icons.expand_more, size: 16),
+                                    const SizedBox(width: 6),
+                                    Icon(
+                                      Icons.expand_more,
+                                      size: 16,
+                                      color: ink,
+                                    ),
                                   ],
                                 ),
                               ),
                             ),
                           ),
-                          if (scenery)
+                          if (active != null) ...[
+                            Container(
+                              width: 1,
+                              height: 20,
+                              color: Colors.white24,
+                            ),
                             IconButton(
-                              onPressed: controller.toggleSelectedSceneryPin,
-                              tooltip: pinned ? labels.unpin : labels.pin,
-                              icon: Icon(
-                                pinned
-                                    ? Icons.push_pin
-                                    : Icons.push_pin_outlined,
-                              ),
+                              tooltip: labels.smaller,
+                              onPressed: pinned ? null : () => resize(1 / 1.15),
+                              icon: const Icon(Icons.remove),
                             ),
-                          const VerticalDivider(
-                            width: 12,
-                            indent: 12,
-                            endIndent: 12,
-                          ),
-                          Expanded(
-                            child: ScrollConfiguration(
-                              behavior: scroll.copyWith(
-                                dragDevices: {
-                                  ...scroll.dragDevices,
-                                  PointerDeviceKind.mouse,
-                                },
+                            IconButton(
+                              tooltip: labels.larger,
+                              onPressed: pinned ? null : () => resize(1.15),
+                              icon: const Icon(Icons.add),
+                            ),
+                            if (scenery) ...[
+                              IconButton(
+                                tooltip: labels.turnLeft,
+                                onPressed: pinned
+                                    ? null
+                                    : () => controller.rotateSelectedScenery(
+                                        -math.pi / 12,
+                                      ),
+                                icon: const Icon(Icons.rotate_left),
                               ),
-                              child: SingleChildScrollView(
-                                scrollDirection: Axis.horizontal,
-                                child: Row(
-                                  children: [
-                                    IconButton(
-                                      onPressed: editable
-                                          ? () => resize(1 / 1.15)
-                                          : null,
-                                      tooltip: labels.smaller,
-                                      icon: const Icon(Icons.remove),
-                                    ),
-                                    IconButton(
-                                      onPressed: editable
-                                          ? () => resize(1.15)
-                                          : null,
-                                      tooltip: labels.larger,
-                                      icon: const Icon(Icons.add),
-                                    ),
-                                    if (scenery)
-                                      IconButton(
-                                        onPressed: editable
-                                            ? () => controller
-                                                  .rotateSelectedScenery(
-                                                    -math.pi / 12,
-                                                  )
-                                            : null,
-                                        tooltip: labels.turnLeft,
-                                        icon: const Icon(Icons.rotate_left),
+                              IconButton(
+                                tooltip: labels.turnRight,
+                                onPressed: pinned
+                                    ? null
+                                    : () => controller.rotateSelectedScenery(
+                                        math.pi / 12,
                                       ),
-                                    if (scenery)
-                                      IconButton(
-                                        onPressed: editable
-                                            ? () => controller
-                                                  .rotateSelectedScenery(
-                                                    math.pi / 12,
-                                                  )
-                                            : null,
-                                        tooltip: labels.turnRight,
-                                        icon: const Icon(Icons.rotate_right),
-                                      ),
-                                    IconButton(
-                                      onPressed: editable
-                                          ? controller.flipSelected
-                                          : null,
-                                      tooltip: labels.flipHorizontally,
-                                      icon: const Icon(Icons.flip),
-                                    ),
-                                  ],
+                                icon: const Icon(Icons.rotate_right),
+                              ),
+                            ],
+                            IconButton(
+                              tooltip: labels.flipHorizontally,
+                              onPressed: pinned
+                                  ? null
+                                  : controller.flipSelected,
+                              icon: const Icon(Icons.flip),
+                            ),
+                            if (scenery)
+                              IconButton(
+                                tooltip: pinned ? labels.unpin : labels.pin,
+                                onPressed: controller.toggleSelectedSceneryPin,
+                                icon: Icon(
+                                  pinned
+                                      ? Icons.push_pin
+                                      : Icons.push_pin_outlined,
                                 ),
                               ),
+                            Container(
+                              width: 1,
+                              height: 20,
+                              color: Colors.white24,
                             ),
-                          ),
-                          IconButton(
-                            onPressed: active == null ? null : onClose,
-                            tooltip: labels.deselectStageItem,
-                            icon: const Icon(Icons.close),
-                          ),
+                            IconButton(
+                              tooltip: labels.deselectStageItem,
+                              onPressed: onClose,
+                              icon: const Icon(Icons.close),
+                            ),
+                          ],
                         ],
                       ),
-                    );
-                  },
+                    ),
+                  ),
                 ),
-              ),
-            ),
+              );
+            },
           ),
         ),
       ),

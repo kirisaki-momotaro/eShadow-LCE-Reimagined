@@ -78,13 +78,10 @@ void main() {
     final row = tester.getRect(inspector);
     expect(row.top, greaterThan(tester.getRect(navigation).bottom));
     expect(row.bottom, lessThan(tester.getRect(find.byType(StageView)).top));
-    expect(tester.getCenter(find.byTooltip('Larger')).dy, row.center.dy);
-    expect(tester.getCenter(find.byTooltip('Deselect item')).dy, row.center.dy);
-
     final larger = find.byWidgetPredicate(
       (widget) => widget is IconButton && widget.tooltip == 'Larger',
     );
-    expect(tester.widget<IconButton>(larger).onPressed, isNull);
+    expect(larger, findsNothing);
     final canvas = find.byKey(const ValueKey('stage-canvas'));
     final stageRect = tester.getRect(canvas);
     Future<void> select(String name) async {
@@ -103,6 +100,9 @@ void main() {
     }
 
     await select('Karagiozis’s Hut');
+    expect(tester.getCenter(find.byTooltip('Larger')).dy, row.center.dy);
+    expect(tester.getCenter(find.byTooltip('Deselect item')).dy, row.center.dy);
+
     expect(stage.controller.selectedProp?.item.nameEn, 'Karagiozis’s Hut');
     await tester.tap(larger);
     await tester.tap(find.byTooltip('Turn right'));
