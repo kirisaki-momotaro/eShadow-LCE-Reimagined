@@ -85,6 +85,10 @@ class _VideoEditorScreenState extends State<VideoEditorScreen> {
       _revision++;
       _frame = _frame.clamp(0, math.max(0, _project.frameCount - 1));
       if ((_selected ?? -1) >= _project.clips.length) _selected = null;
+      if (_project.clips.isEmpty) {
+        _preview?.dispose();
+        _preview = null;
+      }
       _sourcePreview = null;
       _previewFailed = false;
     });
@@ -324,12 +328,18 @@ class _VideoEditorScreenState extends State<VideoEditorScreen> {
     }
   }
 
-  Future<void> _remove(int index, VideoEditorStrings labels) async {
+  Future<bool> _confirmRemoval(
+    String question,
+    String action,
+    VideoEditorStrings labels, {
+    String? detail,
+  }) async {
     setState(_pause);
     final confirmed = await showDialog<bool>(
       context: context,
       builder: (context) => AlertDialog(
-        title: Text(labels.removeQuestion),
+        title: Text(question),
+        content: detail == null ? null : Text(detail),
         actions: [
           TextButton(
             onPressed: () => Navigator.pop(context, false),
@@ -337,16 +347,36 @@ class _VideoEditorScreenState extends State<VideoEditorScreen> {
           ),
           FilledButton(
             onPressed: () => Navigator.pop(context, true),
-            child: Text(labels.remove),
+            child: Text(action),
           ),
         ],
       ),
     );
-    if (confirmed == true && mounted) {
+    return confirmed == true && mounted;
+  }
+
+  Future<void> _remove(int index, VideoEditorStrings labels) async {
+    if (await _confirmRemoval(labels.removeQuestion, labels.remove, labels)) {
       await _edit(() async {
         await _project.remove(index);
         if (mounted) setState(() => _selected = null);
       }, labels);
+    }
+  }
+
+  Future<void> _clearTimeline(VideoEditorStrings labels) async {
+    final clips = _project.clips;
+    if (await _confirmRemoval(
+      labels.clearTimelineQuestion,
+      labels.clearTimeline,
+      labels,
+      detail: labels.clearTimelineDetail,
+    )) {
+      if (!identical(_project.clips, clips)) {
+        _message(labels.editError);
+        return;
+      }
+      await _edit(_project.clear, labels);
     }
   }
 
@@ -471,20 +501,18 @@ class _VideoEditorScreenState extends State<VideoEditorScreen> {
                     child: Column(
                       crossAxisAlignment: CrossAxisAlignment.stretch,
                       children: [
-                        Text(
-                          labels.takes,
-                          style: const TextStyle(
-                            fontFamily: 'DejaVu Serif',
-                            fontSize: 20,
-                            fontWeight: FontWeight.w700,
-                          ),
-                        ),
-                        const SizedBox(height: 4),
                         VideoTimeline(
                           clips: clips,
                           frame: _frame,
                           selected: _selected,
                           enabled: !_busy,
+                          headerAction: TextButton.icon(
+                            onPressed: _busy
+                                ? null
+                                : () => _clearTimeline(labels),
+                            icon: const Icon(Icons.delete_outline),
+                            label: Text(labels.clearTimeline),
+                          ),
                           onSeek: _seek,
                           onSelect: (index, frame) {
                             _selected = index;

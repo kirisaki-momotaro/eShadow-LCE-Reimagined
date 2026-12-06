@@ -40,6 +40,8 @@ class VideoEditorStrings {
   String get pause => _text('Pause', 'Παύση');
   String get start => _text('Back to start', 'Από την αρχή');
   String get takes => _text('Takes', 'Λήψεις');
+  String get zoomOut => _text('Zoom out timeline', 'Σμίκρυνση χρονογραμμής');
+  String get zoomIn => _text('Zoom in timeline', 'Μεγέθυνση χρονογραμμής');
   String take(int count) => _text('Take $count', 'Λήψη $count');
   String get selectTake => _text(
     'Drag a take to move it. Select it to trim.',
@@ -56,6 +58,14 @@ class VideoEditorStrings {
   String get removeQuestion => _text(
     'Remove this take from the video?',
     'Να αφαιρεθεί αυτή η λήψη από το βίντεο;',
+  );
+  String get clearTimeline =>
+      _text('Clear timeline', 'Καθαρισμός χρονογραμμής');
+  String get clearTimelineQuestion =>
+      _text('Clear the timeline?', 'Να καθαριστεί η χρονογραμμή;');
+  String get clearTimelineDetail => _text(
+    'This permanently deletes every take in the editor.',
+    'Θα διαγραφούν οριστικά όλες οι λήψεις από τον επεξεργαστή βίντεο.',
   );
   String get cancel => _text('Cancel', 'Ακύρωση');
 }

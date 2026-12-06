@@ -31,6 +31,7 @@ class VideoTimeline extends StatefulWidget {
     required this.onEdgeDone,
     required this.onCancelPreview,
     required this.thumbnailAt,
+    required this.headerAction,
   });
 
   final List<VideoClip> clips;
@@ -44,6 +45,7 @@ class VideoTimeline extends StatefulWidget {
   final void Function(int clipIndex, int start, int end) onEdgeDone;
   final VoidCallback onCancelPreview;
   final Future<Uint8List> Function(int frame) thumbnailAt;
+  final Widget headerAction;
 
   @override
   State<VideoTimeline> createState() => _VideoTimelineState();
@@ -55,7 +57,9 @@ class _VideoTimelineState extends State<VideoTimeline> {
   _EdgeDrag? _drag;
   _ClipMove? _move;
   Timer? _edgeScroll;
-  static const _pixelsPerFrame = 12.0;
+  double _pixelsPerFrame = 12;
+  static const _minPixelsPerFrame = .75;
+  static const _maxPixelsPerFrame = 48.0;
   static const _trailingFrames = VideoProject.fps * 2;
   static const _rulerHeight = 32.0;
   static const _trackHeight = 76.0;
@@ -108,9 +112,33 @@ class _VideoTimelineState extends State<VideoTimeline> {
     if (drag.move(delta)) widget.onEdgeDone(slot.index, drag.start, drag.end);
   }
 
-  static double _xAtFrame(int frame) => _inset + frame * _pixelsPerFrame;
+  void _zoom(double factor) {
+    final pixelsPerFrame = (_pixelsPerFrame * factor).clamp(
+      _minPixelsPerFrame,
+      _maxPixelsPerFrame,
+    );
+    if (pixelsPerFrame == _pixelsPerFrame || !_scroll.hasClients) return;
+    final position = _scroll.position;
+    final playheadX = _xAtFrame(widget.frame) - position.pixels;
+    final anchorX = playheadX >= 0 && playheadX <= position.viewportDimension
+        ? playheadX
+        : position.viewportDimension / 2;
+    final frame = (position.pixels + anchorX - _inset) / _pixelsPerFrame;
+    final offset = _inset + frame * pixelsPerFrame - anchorX;
+    setState(() => _pixelsPerFrame = pixelsPerFrame);
+    // Clamp against the scroll extent after laying out the scaled track.
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (!mounted || !_scroll.hasClients) return;
+      final position = _scroll.position;
+      _scroll.jumpTo(
+        offset.clamp(position.minScrollExtent, position.maxScrollExtent),
+      );
+    });
+  }
 
-  static int _frameAtX(double x) =>
+  double _xAtFrame(int frame) => _inset + frame * _pixelsPerFrame;
+
+  int _frameAtX(double x) =>
       math.max(0, ((x - _inset) / _pixelsPerFrame).round());
 
   double? _moveX(double globalX) {
@@ -179,11 +207,56 @@ class _VideoTimelineState extends State<VideoTimeline> {
   @override
   Widget build(BuildContext context) {
     final labels = VideoEditorStrings(Localizations.localeOf(context));
+    final canZoom = _drag == null && _move == null;
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        Wrap(
+          alignment: WrapAlignment.spaceBetween,
+          crossAxisAlignment: WrapCrossAlignment.center,
+          children: [
+            Text(
+              labels.takes,
+              style: const TextStyle(
+                fontFamily: 'DejaVu Serif',
+                fontSize: 20,
+                fontWeight: FontWeight.w700,
+              ),
+            ),
+            Wrap(
+              crossAxisAlignment: WrapCrossAlignment.center,
+              children: [
+                IconButton(
+                  tooltip: labels.zoomOut,
+                  onPressed: canZoom && _pixelsPerFrame > _minPixelsPerFrame
+                      ? () => _zoom(.5)
+                      : null,
+                  icon: const Icon(Icons.zoom_out),
+                ),
+                IconButton(
+                  tooltip: labels.zoomIn,
+                  onPressed: canZoom && _pixelsPerFrame < _maxPixelsPerFrame
+                      ? () => _zoom(2)
+                      : null,
+                  icon: const Icon(Icons.zoom_in),
+                ),
+                widget.headerAction,
+              ],
+            ),
+          ],
+        ),
+        const SizedBox(height: 4),
+        _track(labels),
+      ],
+    );
+  }
+
+  Widget _track(VideoEditorStrings labels) {
     final colors = Theme.of(context).colorScheme;
-    final frameCount = widget.clips.isEmpty ? 0 : widget.clips.last.timelineEnd;
+    final clips = widget.clips;
+    final frameCount = clips.isEmpty ? 0 : clips.last.timelineEnd;
     return LayoutBuilder(
       builder: (context, constraints) {
-        final clips = widget.clips;
         final slots = [
           for (final (index, clip) in clips.indexed)
             _ClipSlot(
@@ -212,16 +285,15 @@ class _VideoTimelineState extends State<VideoTimeline> {
         final drag = _drag;
         final playhead = drag == null
             ? _xAtFrame(widget.frame)
-            : drag.leading
-            ? drag.slot.left +
-                  (drag.start - drag.slot.clip.start) * _pixelsPerFrame
-            : drag.slot.right +
-                  (drag.end - drag.slot.clip.end) * _pixelsPerFrame;
+            : _xAtFrame(drag.leading ? drag.timelineStart : drag.timelineEnd);
         int seekAt(double x) =>
             _frameAtX(x).clamp(0, math.max(0, frameCount - 1));
 
         final visibleFrames = _frameAtX(contentWidth - _inset);
-        const tickStep = VideoProject.fps;
+        final tickSeconds = const [1, 2, 5].firstWhere(
+          (seconds) => seconds * VideoProject.fps * _pixelsPerFrame >= 60,
+        );
+        final tickStep = VideoProject.fps * tickSeconds;
         return ScrollConfiguration(
           behavior: ScrollConfiguration.of(context).copyWith(
             scrollbars: false,
@@ -390,13 +462,8 @@ class _VideoTimelineState extends State<VideoTimeline> {
     final duration = drag == null
         ? slot.clip.frameCount
         : drag.end - drag.start;
-    final left =
-        slot.left +
-        (drag == null ? 0.0 : (drag.start - slot.clip.start) * _pixelsPerFrame);
-    final right =
-        slot.right +
-        (drag == null ? 0.0 : (drag.end - slot.clip.end) * _pixelsPerFrame);
-    final width = right - left;
+    final left = _xAtFrame(drag?.timelineStart ?? slot.clip.timelineStart);
+    final width = duration * _pixelsPerFrame;
     return Positioned(
       key: ValueKey(slot.index),
       left: left,
@@ -548,9 +615,6 @@ class _ClipSlot {
   final int index;
   final VideoClip clip;
   final int minStart, maxEnd;
-
-  double get left => _VideoTimelineState._xAtFrame(clip.timelineStart);
-  double get right => _VideoTimelineState._xAtFrame(clip.timelineEnd);
 }
 
 class _ClipMove {
@@ -571,6 +635,8 @@ class _EdgeDrag {
   final bool leading;
   final double pointerX;
   int start, end;
+  int get timelineStart => slot.clip.timelineStart + start - slot.clip.start;
+  int get timelineEnd => timelineStart + end - start;
   bool get changed => start != slot.clip.start || end != slot.clip.end;
 
   bool move(int delta) {

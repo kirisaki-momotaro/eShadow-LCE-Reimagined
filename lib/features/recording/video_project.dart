@@ -299,10 +299,7 @@ class VideoProject extends ChangeNotifier {
       }
       await _commit(changed, _nextTake);
       if (!changed.any((clip) => clip._take == selected._take)) {
-        // A player on Windows may still hold the removed take open.
-        try {
-          await selected._source.file.parent.delete(recursive: true);
-        } on FileSystemException {}
+        await _deleteTake(selected._source.file.parent);
       }
     });
   }
@@ -326,6 +323,31 @@ class VideoProject extends ChangeNotifier {
   });
 
   Future<void> remove(int index) => _edit(index, (_) => []);
+
+  Future<void> clear() {
+    final clips = _clips;
+    return _locked(() async {
+      await _refresh();
+      if (!identical(_clips, clips)) {
+        throw StateError('The video project has changed');
+      }
+      if (clips.isEmpty) return;
+      await _commit([], _nextTake);
+      final takes = {
+        for (final clip in clips) clip._take: clip._source.file.parent,
+      };
+      for (final take in takes.values) {
+        await _deleteTake(take);
+      }
+    });
+  }
+
+  Future<void> _deleteTake(Directory take) async {
+    // A player on Windows may still hold the removed take open.
+    try {
+      await take.delete(recursive: true);
+    } on FileSystemException {}
+  }
 
   Future<int> moveClip(int index, int targetFrame) {
     final selected = _clips[index];

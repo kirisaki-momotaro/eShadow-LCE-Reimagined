@@ -42,43 +42,16 @@ void main() {
     await tester.pumpAndSettle();
     expect(find.text('Δεν υπάρχουν λήψεις'), findsOneWidget);
     expect(find.text('Εξαγωγή βίντεο'), findsNothing);
+    expect(find.text('Καθαρισμός χρονογραμμής'), findsNothing);
     await tester.tap(find.text('Πίσω στη σκηνή'));
     expect(returned, isTrue);
     expect(tester.takeException(), isNull);
   });
 
   testWidgets(
-    'Timeline keeps gaps, trims, splits, and reorders takes at a fixed scale',
+    'Timeline zooms around the playhead and supports trimming, splitting, and moving takes',
     (tester) async {
-      final project = await tester.runAsync(() async {
-        final directory = await Directory.systemTemp.createTemp(
-          'eshadow-video-test',
-        );
-        addTearDown(() => directory.delete(recursive: true));
-        final project = await VideoProject.open(directory: directory);
-        final source = File('${directory.path}/recording.avi');
-        final writer = await MjpegAvi.open(
-          source,
-          StageRecorder.width,
-          StageRecorder.height,
-          StageRecorder.fps,
-        );
-        try {
-          final image = img.Image(
-            width: StageRecorder.width,
-            height: StageRecorder.height,
-          );
-          await writer.frame(img.encodeJpg(image), 0);
-          await writer.holdUntil(20);
-          await writer.finish();
-        } finally {
-          await writer.close();
-        }
-        await project.append(source);
-        await project.append(source);
-        return project;
-      });
-      addTearDown(project!.dispose);
+      final (project, _, _) = await _recordedProject(tester);
       await tester.binding.setSurfaceSize(const Size(1280, 720));
       addTearDown(() => tester.binding.setSurfaceSize(null));
       await tester.pumpWidget(
@@ -141,7 +114,9 @@ void main() {
       expect(existing, findsOneWidget);
       expect(await tester.runAsync(external!.readAsString), 'Existing file');
       expect(suggestedNames, ['eShadow.mp4']);
+      await tester.pumpAndSettle();
       await tester.pumpAndSettle(const Duration(seconds: 5));
+      expect(existing, findsNothing);
 
       await tester.tap(find.text('Export video'));
       await tester.pumpAndSettle();
@@ -159,9 +134,6 @@ void main() {
         tester.getTopLeft(first).dx,
         lessThan(tester.getTopLeft(second).dx),
       );
-      await tester.tap(first);
-      await tester.pumpAndSettle();
-      expect(handle, findsOneWidget);
 
       Future<void> edit(Future<void> Function() action) async {
         await tester.runAsync(() async {
@@ -192,9 +164,63 @@ void main() {
 
       final firstBeforeTrim = tester.getTopLeft(first).dx;
       final secondBeforeTrim = tester.getTopLeft(second).dx;
-      await edit(() => tester.drag(handle, const Offset(48, 0)));
+      final zoomIn = find.byWidgetPredicate(
+        (widget) =>
+            widget is IconButton && widget.tooltip == 'Zoom in timeline',
+      );
+      final zoomOut = find.byWidgetPredicate(
+        (widget) =>
+            widget is IconButton && widget.tooltip == 'Zoom out timeline',
+      );
+      final timelineRuler = find.byKey(const ValueKey('timeline-ruler'));
+      final defaultWidth = tester.getSize(first).width;
+      await tester.tap(zoomOut);
+      await tester.pumpAndSettle();
+      expect(tester.getSize(first).width, defaultWidth / 2);
+      for (var step = 0; step < 3; step++) {
+        await tester.tap(zoomOut);
+        await tester.pumpAndSettle();
+      }
+      expect(tester.getSize(first).width, defaultWidth / 16);
+      expect(tester.widget<IconButton>(zoomOut).onPressed, isNull);
+      for (var step = 0; step < 4; step++) {
+        await tester.tap(zoomIn);
+        await tester.pumpAndSettle();
+      }
+      expect(tester.getSize(first).width, defaultWidth);
+
+      await tester.tap(first);
+      await tester.pumpAndSettle();
+      expect(handle, findsOneWidget);
+      final playheadX = tester.getCenter(first).dx;
+      await tester.tap(zoomIn);
+      await tester.pumpAndSettle();
+      expect(tester.getCenter(first).dx, playheadX);
+      await tester.tap(zoomIn);
+      await tester.pumpAndSettle();
+      expect(tester.getCenter(first).dx, playheadX);
+      expect(tester.widget<IconButton>(zoomIn).onPressed, isNull);
+      await tester.tap(zoomOut);
+      await tester.pumpAndSettle();
+      await tester.tap(zoomOut);
+      await tester.pumpAndSettle();
+
+      final firstRuler = tester.getRect(timelineRuler);
+      await tester.tapAt(Offset(firstBeforeTrim, firstRuler.center.dy));
+      await tester.pumpAndSettle();
+      await tester.tap(zoomIn);
+      await tester.pumpAndSettle();
+      expect(tester.getSize(first).width, defaultWidth * 2);
+      await edit(() => tester.drag(handle, const Offset(96, 0)));
       expect(project.clips.first.start, 4);
       expect(project.clips.first.timelineStart, 4);
+      final zoomedRuler = tester.getRect(timelineRuler);
+      await tester.tapAt(Offset(firstBeforeTrim + 48, zoomedRuler.center.dy));
+      await tester.pumpAndSettle();
+      expect(find.text('${videoTime(2)} / ${videoTime(40)}'), findsOneWidget);
+
+      await tester.tap(zoomOut);
+      await tester.pumpAndSettle();
       expect(tester.getTopLeft(first).dx, firstBeforeTrim + 48);
       expect(tester.getTopLeft(second).dx, secondBeforeTrim);
       final gapRuler = tester.getRect(
@@ -252,4 +278,106 @@ void main() {
       expect(tester.takeException(), isNull);
     },
   );
+
+  testWidgets(
+    'Clearing confirmed takes persists and preserves exported video',
+    (tester) async {
+      final (project, storage, source) = await _recordedProject(tester);
+      final destination = File('${source.parent.path}/export.avi');
+      final exported = await tester.runAsync(() async {
+        await project.split(0, 10);
+        await project.exportTo(destination.path);
+        return destination.readAsBytes();
+      });
+      await tester.binding.setSurfaceSize(const Size(620, 900));
+      addTearDown(() => tester.binding.setSurfaceSize(null));
+      await tester.pumpWidget(
+        MaterialApp(
+          locale: const Locale('el'),
+          supportedLocales: const [Locale('en'), Locale('el')],
+          localizationsDelegates: GlobalMaterialLocalizations.delegates,
+          home: Scaffold(
+            body: VideoEditorScreen(project: project, onBackToStage: () {}),
+          ),
+        ),
+      );
+      await tester.pumpAndSettle();
+      const clearLabel = 'Καθαρισμός χρονογραμμής';
+      final clear = find.text(clearLabel);
+      await tester.tap(clear);
+      await tester.pumpAndSettle();
+      expect(find.text('Να καθαριστεί η χρονογραμμή;'), findsOneWidget);
+      await tester.tap(find.text('Ακύρωση'));
+      await tester.pumpAndSettle();
+      expect(project.clips, hasLength(3));
+
+      await tester.tap(clear);
+      await tester.pumpAndSettle();
+      await tester.tap(find.widgetWithText(FilledButton, clearLabel));
+      await tester.pumpAndSettle();
+      final back = find.widgetWithText(FilledButton, 'Πίσω στη σκηνή');
+      final cleanup = Stopwatch()..start();
+      while (cleanup.elapsed < const Duration(seconds: 5) &&
+          (back.evaluate().isEmpty ||
+              tester.widget<FilledButton>(back).onPressed == null)) {
+        await tester.runAsync(
+          () => Future<void>.delayed(const Duration(milliseconds: 10)),
+        );
+        await tester.pump();
+      }
+      expect(back, findsOneWidget);
+      expect(tester.widget<FilledButton>(back).onPressed, isNotNull);
+      await tester.runAsync(() async {
+        final reopened = await VideoProject.open(directory: storage);
+        addTearDown(reopened.dispose);
+        expect(reopened.clips, isEmpty);
+        expect(
+          await storage.list().where((entry) => entry is Directory).toList(),
+          isEmpty,
+        );
+        expect(await source.exists(), isTrue);
+        expect(await destination.readAsBytes(), exported);
+      });
+      await tester.pumpAndSettle();
+      expect(find.text('Δεν υπάρχουν λήψεις'), findsOneWidget);
+      expect(clear, findsNothing);
+      expect(tester.takeException(), isNull);
+    },
+  );
+}
+
+Future<(VideoProject, Directory, File)> _recordedProject(
+  WidgetTester tester,
+) async {
+  final fixture = await tester.runAsync(() async {
+    final directory = await Directory.systemTemp.createTemp(
+      'eshadow-video-test',
+    );
+    addTearDown(() => directory.delete(recursive: true));
+    final storage = Directory('${directory.path}/project');
+    final project = await VideoProject.open(directory: storage);
+    addTearDown(project.dispose);
+    final source = File('${directory.path}/recording.avi');
+    final writer = await MjpegAvi.open(
+      source,
+      StageRecorder.width,
+      StageRecorder.height,
+      StageRecorder.fps,
+    );
+    try {
+      final image = img.Image(
+        width: StageRecorder.width,
+        height: StageRecorder.height,
+      );
+      await writer.frame(img.encodeJpg(image), 0);
+      await writer.holdUntil(20);
+      await writer.finish();
+    } finally {
+      await writer.close();
+    }
+    await project.append(source);
+    await project.append(source);
+    return (project, storage, source);
+  });
+  return fixture!;
 }
