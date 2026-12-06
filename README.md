@@ -1,11 +1,44 @@
-# eShadow-LCE-V2
+# eShadow
 
-This repository starts with contributor instructions and a Makefile. Application code and runtime setup will be documented here as they are added.
+eShadow is an offline shadow-puppet studio for desktop, available in English and Greek.
 
-## Getting started
+## Play and create
 
-Run `make help` from the repository root to list the available developer commands. See [AGENTS.md](AGENTS.md) for the project layout, coding conventions, and Git workflow.
+Open **Figures** to choose puppets, or **Scenery** to choose a backdrop or prop from the collection of 49 figures and 12 scenery items. Take your selection to the stage and drag a figure to perform. Selected cards stay checked. Choose a checked card again to remove that item from the stage.
 
-## Environment conventions
+Hold any part of a puppet to let it hang and swing under gravity. When you release the last finger, the point you held stays pinned to the stage and the limbs swing down under their own weight. Grab the puppet again to move the pin. Different fingers can hold different figures or different limbs of the same puppet.
 
-The usual local setup runs the database in Docker and the frontend and backend directly on the developer machine. The usual production setup runs the applications in containers, with a host-installed database and Nginx as the reverse proxy where needed. Production changes start in this GitHub repository and go through the deployment workflow.
+Right-click scenery, or press and hold on touch, to **Pin** it in place or **Edit** it. The small editing panel follows the selected item. Click a figure or empty space to dismiss it. Use the minus, plus and rotation buttons, or scroll to resize and drag with the right mouse button to turn. Two fingers can pinch and twist. **More → Edit scenery** opens the same tools with the keyboard.
+
+Choose **Expand stage** for a presentation. Press **Escape** or use the on-screen exit control to return. The red recording dot pulses during a take. Stopping adds the recording to the end of the video.
+
+### Edit a performance
+
+Open **Video editor** to play the takes in order. Drag either end of a selected clip to trim it. Move the playhead to the frame you want to split. You can extend a trimmed edge again up to the source or split boundary. Return to the stage to change the cast or scenery and record the next clip. The video project is saved on the device between sessions. Export creates one silent 960 × 540 Motion JPEG AVI at 20 fps. Frames come directly from the stage painter so menus, selection controls, and the recording indicator stay outside the video.
+
+### Make a figure
+
+1. Open **Create a figure**, drop a JPEG or PNG onto the builder, or choose **Open photo**. Give the figure a name.
+2. Remove its background locally or keep the original. You can also save a transparent PNG here.
+3. On **Cut pieces**, trace around each moving piece and finish its outline. Use the whole image for a single-piece puppet.
+4. On **Add joints**, pick two pieces and mark the pivot on each. Preview the assembly, then save it to the library. **Back** and **Next** preserve the draft while you work.
+
+Scenery creation uses the first two steps and offers a full backdrop or a movable prop. Creations stay in the local application-support directory. Articulated figures store a PNG atlas and their original-format joint anchors alongside an assembled thumbnail.
+
+The artwork and app icon come from the original eShadow project. The collection includes the playable figure definitions and four additional scenery scans. [Original assets](https://github.com/kirisaki-momotaro/eShadow-LCE/tree/73e3fb27e380cfa05fe52e8436f169e4514d60c0/eshadow-LCE-platform/Assets/StreamingAssets) · [License](assets/licenses/eShadow-LCE-LICENSE.txt)
+
+## Run locally
+
+Use Flutter 3.47 or newer with Dart 3.13 or newer (tested with Flutter 3.50.1). Install the native desktop toolchain for your operating system. Run `flutter doctor` to check the setup.
+
+| Task | Linux | Windows (PowerShell) |
+| --- | --- | --- |
+| Install build dependencies | `make setup` | `flutter pub get` |
+| Launch | `make dev` | `flutter run -d windows` |
+| Test | `make test` | `flutter test` |
+| Test bundled inference | `make test-cutout` | `flutter test integration_test/cutout_test.dart -d windows` |
+| Release build | `make build` | `flutter build windows` |
+
+The first development build needs internet access to obtain dependencies. The built desktop application processes images locally using the bundled U²-Netp model. Distribute the complete release bundle so the executable can find its assets and native libraries.
+
+See [AGENTS.md](AGENTS.md) for contributor instructions and `make help` for developer commands.
