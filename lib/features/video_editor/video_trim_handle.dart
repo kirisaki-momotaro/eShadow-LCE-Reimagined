@@ -64,7 +64,7 @@ class VideoTrimHandle extends StatelessWidget {
                   width: Focus.of(context).hasFocus ? 18 : 13,
                   height: double.infinity,
                   decoration: BoxDecoration(
-                    color: colors.primary,
+                    color: const Color(0xfff4f4f4),
                     borderRadius: BorderRadius.horizontal(
                       left: leading ? const Radius.circular(5) : Radius.zero,
                       right: leading ? Radius.zero : const Radius.circular(5),
@@ -75,7 +75,7 @@ class VideoTrimHandle extends StatelessWidget {
                       width: 2,
                       height: 23,
                       decoration: BoxDecoration(
-                        color: colors.onPrimary,
+                        color: colors.primary,
                         borderRadius: BorderRadius.circular(1),
                       ),
                     ),

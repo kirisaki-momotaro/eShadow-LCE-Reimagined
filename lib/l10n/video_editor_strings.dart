@@ -35,11 +35,9 @@ class VideoEditorStrings {
   String get start => _text('Back to start', 'Από την αρχή');
   String get takes => _text('Takes', 'Λήψεις');
   String take(int count) => _text('Take $count', 'Λήψη $count');
-  String get recordAnother =>
-      _text('Record another take', 'Εγγραφή νέας λήψης');
   String get selectTake => _text(
-    'Select a take to show its trim handles.',
-    'Επίλεξε μια λήψη για να εμφανιστούν οι λαβές περικοπής.',
+    'Drag a take to move it. Select it to trim.',
+    'Σύρε μια λήψη για να τη μετακινήσεις. Επίλεξέ τη για περικοπή.',
   );
   String get trimStart => _text('Trim start', 'Περικοπή αρχής');
   String get trimEnd => _text('Trim end', 'Περικοπή τέλους');

@@ -1,3 +1,4 @@
+import 'dart:async';
 import 'dart:math' as math;
 
 import 'package:flutter/foundation.dart';
@@ -25,6 +26,7 @@ class VideoTimeline extends StatefulWidget {
     required this.enabled,
     required this.onSeek,
     required this.onSelect,
+    required this.onMove,
     required this.onEdgePreview,
     required this.onEdgeDone,
     required this.onCancelPreview,
@@ -37,6 +39,7 @@ class VideoTimeline extends StatefulWidget {
   final bool enabled;
   final ValueChanged<int> onSeek;
   final void Function(int clipIndex, int frame) onSelect;
+  final void Function(int clipIndex, int targetFrame) onMove;
   final void Function(int clipIndex, int sourceFrame) onEdgePreview;
   final void Function(int clipIndex, int start, int end) onEdgeDone;
   final VoidCallback onCancelPreview;
@@ -48,19 +51,31 @@ class VideoTimeline extends StatefulWidget {
 
 class _VideoTimelineState extends State<VideoTimeline> {
   final _scroll = ScrollController();
+  final _viewport = GlobalKey();
   _EdgeDrag? _drag;
+  _ClipMove? _move;
+  Timer? _edgeScroll;
+  static const _pixelsPerFrame = 12.0;
+  static const _trailingFrames = VideoProject.fps * 2;
   static const _rulerHeight = 32.0;
   static const _trackHeight = 76.0;
   static const _inset = 14.0;
+  static const _paper = Color(0xfff4f4f4);
 
   @override
   void didUpdateWidget(VideoTimeline oldWidget) {
     super.didUpdateWidget(oldWidget);
-    if (!identical(widget.clips, oldWidget.clips)) _drag = null;
+    if (!identical(widget.clips, oldWidget.clips)) {
+      _drag = null;
+      _move = null;
+      _edgeScroll?.cancel();
+      _edgeScroll = null;
+    }
   }
 
   @override
   void dispose() {
+    _edgeScroll?.cancel();
     _scroll.dispose();
     super.dispose();
   }
@@ -68,8 +83,7 @@ class _VideoTimelineState extends State<VideoTimeline> {
   void _updateEdge(double pointerX) {
     final drag = _drag;
     if (drag == null) return;
-    final delta = ((pointerX - drag.pointerX) / drag.slot.pixelsPerFrame)
-        .round();
+    final delta = ((pointerX - drag.pointerX) / _pixelsPerFrame).round();
     if (!drag.move(delta)) return;
     setState(() {});
     widget.onEdgePreview(
@@ -94,52 +108,120 @@ class _VideoTimelineState extends State<VideoTimeline> {
     if (drag.move(delta)) widget.onEdgeDone(slot.index, drag.start, drag.end);
   }
 
+  static double _xAtFrame(int frame) => _inset + frame * _pixelsPerFrame;
+
+  static int _frameAtX(double x) =>
+      math.max(0, ((x - _inset) / _pixelsPerFrame).round());
+
+  double? _moveX(double globalX) {
+    final viewport = _viewport.currentContext?.findRenderObject() as RenderBox?;
+    if (viewport == null) return null;
+    return viewport.globalToLocal(Offset(globalX, 0)).dx;
+  }
+
+  void _updateMove(double globalX) {
+    final move = _move;
+    if (move == null || !_scroll.hasClients) return;
+    final x = _moveX(globalX);
+    if (x == null) return;
+    final position = _scroll.position;
+    final pointerFrame = _frameAtX(
+      x.clamp(0, position.viewportDimension) + position.pixels,
+    );
+    setState(() {
+      move.globalX = globalX;
+      move.frame = math.max(
+        0,
+        move.slot.clip.timelineStart + pointerFrame - move.anchorFrame,
+      );
+    });
+    final direction = x < 28
+        ? -1
+        : x > position.viewportDimension - 28
+        ? 1
+        : 0;
+    if (direction == 0) {
+      _edgeScroll?.cancel();
+      _edgeScroll = null;
+    } else {
+      _edgeScroll ??= Timer.periodic(const Duration(milliseconds: 16), (_) {
+        final active = _move;
+        if (active == null || !_scroll.hasClients) return;
+        final local = _moveX(active.globalX);
+        if (local == null) return;
+        final position = _scroll.position;
+        final delta = local < 28
+            ? -10
+            : local > position.viewportDimension - 28
+            ? 10
+            : 0;
+        final next = (position.pixels + delta).clamp(
+          position.minScrollExtent,
+          position.maxScrollExtent,
+        );
+        if (next != position.pixels) _scroll.jumpTo(next);
+        _updateMove(active.globalX);
+      });
+    }
+  }
+
+  void _finishMove({bool canceled = false}) {
+    final move = _move;
+    _edgeScroll?.cancel();
+    _edgeScroll = null;
+    if (move == null) return;
+    setState(() => _move = null);
+    if (!canceled && move.frame != move.slot.clip.timelineStart) {
+      widget.onMove(move.slot.index, move.frame);
+    }
+  }
+
   @override
   Widget build(BuildContext context) {
     final labels = VideoEditorStrings(Localizations.localeOf(context));
     final colors = Theme.of(context).colorScheme;
-    final frameCount = widget.clips.fold(
-      0,
-      (total, clip) => total + clip.frameCount,
-    );
+    final frameCount = widget.clips.isEmpty ? 0 : widget.clips.last.timelineEnd;
     return LayoutBuilder(
       builder: (context, constraints) {
-        final pixelsPerFrame =
-            ((constraints.maxWidth - 2 * _inset) / frameCount).clamp(2.0, 12.0);
-        var left = _inset;
-        var startFrame = 0;
-        final slots = <_ClipSlot>[];
-        for (final (index, clip) in widget.clips.indexed) {
-          final width = math.max(76.0, clip.frameCount * pixelsPerFrame);
-          slots.add(_ClipSlot(index, clip, startFrame, left, width));
-          left += width + 4;
-          startFrame += clip.frameCount;
-        }
-        final contentWidth = math.max(constraints.maxWidth, left + _inset);
-        final current = slots.lastWhere(
-          (slot) => slot.firstFrame <= widget.frame,
-          orElse: () => slots.first,
+        final clips = widget.clips;
+        final slots = [
+          for (final (index, clip) in clips.indexed)
+            _ClipSlot(
+              index,
+              clip,
+              math.max(
+                clip.minStart,
+                clip.start +
+                    (index == 0 ? 0 : clips[index - 1].timelineEnd) -
+                    clip.timelineStart,
+              ),
+              index == clips.length - 1
+                  ? clip.maxEnd
+                  : math.min(
+                      clip.maxEnd,
+                      clip.end +
+                          clips[index + 1].timelineStart -
+                          clip.timelineEnd,
+                    ),
+            ),
+        ];
+        final contentWidth = math.max(
+          constraints.maxWidth,
+          _xAtFrame(frameCount + _trailingFrames) + _inset,
         );
         final drag = _drag;
         final playhead = drag == null
-            ? current.xAt(widget.frame)
+            ? _xAtFrame(widget.frame)
             : drag.leading
             ? drag.slot.left +
-                  (drag.start - drag.slot.clip.start) * drag.slot.pixelsPerFrame
+                  (drag.start - drag.slot.clip.start) * _pixelsPerFrame
             : drag.slot.right +
-                  (drag.end - drag.slot.clip.end) * drag.slot.pixelsPerFrame;
-        int seekAt(double x) {
-          final slot = slots.lastWhere(
-            (slot) => slot.left <= x,
-            orElse: () => slots.first,
-          );
-          return slot.frameAt(x - slot.left);
-        }
+                  (drag.end - drag.slot.clip.end) * _pixelsPerFrame;
+        int seekAt(double x) =>
+            _frameAtX(x).clamp(0, math.max(0, frameCount - 1));
 
-        final secondsPerTick = (65 / pixelsPerFrame / VideoProject.fps)
-            .ceil()
-            .clamp(1, 60);
-        final tickStep = (VideoProject.fps * secondsPerTick).toInt();
+        final visibleFrames = _frameAtX(contentWidth - _inset);
+        const tickStep = VideoProject.fps;
         return ScrollConfiguration(
           behavior: ScrollConfiguration.of(context).copyWith(
             scrollbars: false,
@@ -149,6 +231,7 @@ class _VideoTimelineState extends State<VideoTimeline> {
             },
           ),
           child: Scrollbar(
+            key: _viewport,
             controller: _scroll,
             thumbVisibility: true,
             child: SingleChildScrollView(
@@ -160,6 +243,14 @@ class _VideoTimelineState extends State<VideoTimeline> {
                 height: _rulerHeight + _trackHeight,
                 child: Stack(
                   children: [
+                    const Positioned.fill(
+                      child: DecoratedBox(
+                        decoration: BoxDecoration(
+                          color: Color(0xff292929),
+                          borderRadius: BorderRadius.all(Radius.circular(8)),
+                        ),
+                      ),
+                    ),
                     Positioned(
                       top: 0,
                       left: 0,
@@ -181,26 +272,45 @@ class _VideoTimelineState extends State<VideoTimeline> {
                           children: [
                             for (
                               var frame = 0;
-                              frame < frameCount;
+                              frame <= visibleFrames;
                               frame += tickStep
                             )
                               Positioned(
-                                left: slots
-                                    .lastWhere(
-                                      (slot) => slot.firstFrame <= frame,
-                                    )
-                                    .xAt(frame),
+                                left: _xAtFrame(frame),
                                 top: 3,
-                                child: Text(
-                                  videoTime(frame).split('.').first,
-                                  style: Theme.of(context).textTheme.labelSmall
-                                      ?.copyWith(
-                                        color: colors.onSurfaceVariant,
+                                child: Column(
+                                  crossAxisAlignment: CrossAxisAlignment.start,
+                                  children: [
+                                    Text(
+                                      videoTime(frame).split('.').first,
+                                      style: Theme.of(context)
+                                          .textTheme
+                                          .labelSmall
+                                          ?.copyWith(color: _paper),
+                                    ),
+                                    const SizedBox(height: 3),
+                                    const SizedBox(
+                                      width: 1,
+                                      height: 7,
+                                      child: ColoredBox(
+                                        color: Color(0xffb7b7b7),
                                       ),
+                                    ),
+                                  ],
                                 ),
                               ),
                           ],
                         ),
+                      ),
+                    ),
+                    Positioned.fill(
+                      top: _rulerHeight,
+                      child: GestureDetector(
+                        behavior: HitTestBehavior.opaque,
+                        onTapUp: widget.enabled
+                            ? (event) =>
+                                  widget.onSeek(seekAt(event.localPosition.dx))
+                            : null,
                       ),
                     ),
                     for (final slot in slots)
@@ -208,6 +318,16 @@ class _VideoTimelineState extends State<VideoTimeline> {
                         _clip(slot, labels, colors),
                     if (drag != null)
                       _clip(drag.slot, labels, colors, drag: drag),
+                    if (_move case final move?)
+                      Positioned(
+                        left: _xAtFrame(move.frame).clamp(0, contentWidth - 3),
+                        top: _rulerHeight,
+                        bottom: 0,
+                        width: 3,
+                        child: const IgnorePointer(
+                          child: ColoredBox(color: _paper),
+                        ),
+                      ),
                     Positioned(
                       left: (playhead - 7).clamp(0, contentWidth - 14),
                       top: 16,
@@ -221,7 +341,10 @@ class _VideoTimelineState extends State<VideoTimeline> {
                               width: 10,
                               child: DecoratedBox(
                                 decoration: BoxDecoration(
-                                  color: Color(0xffbe4435),
+                                  color: _paper,
+                                  border: Border.fromBorderSide(
+                                    BorderSide(color: Color(0xff191919)),
+                                  ),
                                   borderRadius: BorderRadius.all(
                                     Radius.circular(3),
                                   ),
@@ -230,8 +353,17 @@ class _VideoTimelineState extends State<VideoTimeline> {
                             ),
                             Expanded(
                               child: SizedBox(
-                                width: 2,
-                                child: ColoredBox(color: Color(0xffbe4435)),
+                                width: 4,
+                                child: DecoratedBox(
+                                  decoration: BoxDecoration(
+                                    color: _paper,
+                                    border: Border.symmetric(
+                                      vertical: BorderSide(
+                                        color: Color(0xff191919),
+                                      ),
+                                    ),
+                                  ),
+                                ),
                               ),
                             ),
                           ],
@@ -260,13 +392,11 @@ class _VideoTimelineState extends State<VideoTimeline> {
         : drag.end - drag.start;
     final left =
         slot.left +
-        (drag == null
-            ? 0.0
-            : (drag.start - slot.clip.start) * slot.pixelsPerFrame);
+        (drag == null ? 0.0 : (drag.start - slot.clip.start) * _pixelsPerFrame);
     final right =
         slot.right +
-        (drag == null ? 0.0 : (drag.end - slot.clip.end) * slot.pixelsPerFrame);
-    final width = math.max(41.0, right - left);
+        (drag == null ? 0.0 : (drag.end - slot.clip.end) * _pixelsPerFrame);
+    final width = right - left;
     return Positioned(
       key: ValueKey(slot.index),
       left: left,
@@ -276,79 +406,105 @@ class _VideoTimelineState extends State<VideoTimeline> {
       child: Stack(
         children: [
           Positioned.fill(
-            child: Semantics(
-              selected: selected,
-              child: Material(
-                color: colors.surfaceContainerHighest,
-                shape: RoundedRectangleBorder(
-                  borderRadius: BorderRadius.circular(6),
-                  side: BorderSide(
-                    color: selected ? colors.primary : colors.outlineVariant,
-                    width: selected ? 2 : 1,
-                  ),
-                ),
-                clipBehavior: Clip.antiAlias,
-                child: InkWell(
-                  key: ValueKey('timeline-clip-${slot.index}'),
-                  onTap: widget.enabled
-                      ? () => widget.onSelect(
-                          slot.index,
-                          slot.firstFrame + slot.clip.frameCount ~/ 2,
-                        )
-                      : null,
-                  child: LayoutBuilder(
-                    builder: (context, constraints) {
-                      final samples = (constraints.maxWidth / 96).ceil().clamp(
-                        1,
-                        4,
+            child: GestureDetector(
+              dragStartBehavior: DragStartBehavior.down,
+              onHorizontalDragStart: widget.enabled
+                  ? (event) {
+                      final x = _moveX(event.globalPosition.dx);
+                      if (x == null || !_scroll.hasClients) return;
+                      _move = _ClipMove(
+                        slot,
+                        event.globalPosition.dx,
+                        _frameAtX(x + _scroll.offset),
                       );
-                      return Stack(
-                        fit: StackFit.expand,
-                        children: [
-                          Row(
-                            crossAxisAlignment: CrossAxisAlignment.stretch,
+                      _updateMove(event.globalPosition.dx);
+                    }
+                  : null,
+              onHorizontalDragUpdate: widget.enabled
+                  ? (event) => _updateMove(event.globalPosition.dx)
+                  : null,
+              onHorizontalDragEnd: widget.enabled ? (_) => _finishMove() : null,
+              onHorizontalDragCancel: widget.enabled
+                  ? () => _finishMove(canceled: true)
+                  : null,
+              child: Opacity(
+                opacity: _move?.slot.index == slot.index ? .35 : 1,
+                child: Semantics(
+                  selected: selected,
+                  child: Material(
+                    color: colors.surfaceContainerHighest,
+                    shape: RoundedRectangleBorder(
+                      borderRadius: BorderRadius.circular(6),
+                      side: BorderSide(
+                        color: selected ? _paper : const Color(0xff858585),
+                        width: selected ? 2 : 1,
+                      ),
+                    ),
+                    clipBehavior: Clip.antiAlias,
+                    child: InkWell(
+                      key: ValueKey('timeline-clip-${slot.index}'),
+                      mouseCursor: SystemMouseCursors.grab,
+                      onTap: widget.enabled
+                          ? () => widget.onSelect(
+                              slot.index,
+                              slot.clip.timelineStart +
+                                  slot.clip.frameCount ~/ 2,
+                            )
+                          : null,
+                      child: LayoutBuilder(
+                        builder: (context, constraints) {
+                          final samples = (constraints.maxWidth / 96)
+                              .ceil()
+                              .clamp(1, 4);
+                          return Stack(
+                            fit: StackFit.expand,
                             children: [
-                              for (var i = 0; i < samples; i++)
-                                Expanded(
-                                  child: _Thumbnail(
-                                    bytes: widget.thumbnailAt(
-                                      slot.firstFrame +
-                                          (slot.clip.frameCount - 1) *
-                                              i ~/
-                                              samples,
+                              Row(
+                                crossAxisAlignment: CrossAxisAlignment.stretch,
+                                children: [
+                                  for (var i = 0; i < samples; i++)
+                                    Expanded(
+                                      child: _Thumbnail(
+                                        bytes: widget.thumbnailAt(
+                                          slot.clip.timelineStart +
+                                              (slot.clip.frameCount - 1) *
+                                                  i ~/
+                                                  samples,
+                                        ),
+                                      ),
                                     ),
-                                  ),
-                                ),
-                            ],
-                          ),
-                          Align(
-                            alignment: Alignment.bottomCenter,
-                            child: ColoredBox(
-                              color: const Color(0xd91e1d1b),
-                              child: SizedBox(
-                                width: double.infinity,
-                                child: Padding(
-                                  padding: EdgeInsets.symmetric(
-                                    horizontal: selected ? 24 : 6,
-                                    vertical: 3,
-                                  ),
-                                  child: Text(
-                                    '${labels.take(slot.clip.takeNumber)} · ${videoTime(duration)}',
-                                    maxLines: 1,
-                                    overflow: TextOverflow.ellipsis,
-                                    style: const TextStyle(
-                                      color: Colors.white,
-                                      fontSize: 12,
-                                      fontWeight: FontWeight.w600,
+                                ],
+                              ),
+                              Align(
+                                alignment: Alignment.bottomCenter,
+                                child: ColoredBox(
+                                  color: const Color(0xd9191919),
+                                  child: SizedBox(
+                                    width: double.infinity,
+                                    child: Padding(
+                                      padding: EdgeInsets.symmetric(
+                                        horizontal: selected ? 24 : 6,
+                                        vertical: 3,
+                                      ),
+                                      child: Text(
+                                        '${labels.take(slot.clip.takeNumber)} · ${videoTime(duration)}',
+                                        maxLines: 1,
+                                        overflow: TextOverflow.ellipsis,
+                                        style: const TextStyle(
+                                          color: Colors.white,
+                                          fontSize: 12,
+                                          fontWeight: FontWeight.w600,
+                                        ),
+                                      ),
                                     ),
                                   ),
                                 ),
                               ),
-                            ),
-                          ),
-                        ],
-                      );
-                    },
+                            ],
+                          );
+                        },
+                      ),
+                    ),
                   ),
                 ),
               ),
@@ -361,7 +517,7 @@ class _VideoTimelineState extends State<VideoTimeline> {
                 right: leading ? null : 0,
                 top: 0,
                 bottom: 0,
-                width: math.min(36, width / 2),
+                width: math.min(36, width / 3),
                 child: VideoTrimHandle(
                   key: ValueKey(leading ? 'trim-start' : 'trim-end'),
                   label: leading ? labels.trimStart : labels.trimEnd,
@@ -387,23 +543,24 @@ class _VideoTimelineState extends State<VideoTimeline> {
 }
 
 class _ClipSlot {
-  const _ClipSlot(
-    this.index,
-    this.clip,
-    this.firstFrame,
-    this.left,
-    this.width,
-  );
+  const _ClipSlot(this.index, this.clip, this.minStart, this.maxEnd);
+
   final int index;
   final VideoClip clip;
-  final int firstFrame;
-  final double left, width;
-  double get pixelsPerFrame => width / clip.frameCount;
-  double get right => left + width;
-  double xAt(int frame) => left + (frame - firstFrame) * pixelsPerFrame;
-  int frameAt(double localX) =>
-      firstFrame +
-      (localX / pixelsPerFrame).round().clamp(0, clip.frameCount - 1);
+  final int minStart, maxEnd;
+
+  double get left => _VideoTimelineState._xAtFrame(clip.timelineStart);
+  double get right => _VideoTimelineState._xAtFrame(clip.timelineEnd);
+}
+
+class _ClipMove {
+  _ClipMove(this.slot, this.globalX, this.anchorFrame)
+    : frame = slot.clip.timelineStart;
+
+  final _ClipSlot slot;
+  final int anchorFrame;
+  double globalX;
+  int frame;
 }
 
 class _EdgeDrag {
@@ -420,9 +577,9 @@ class _EdgeDrag {
     final clip = slot.clip;
     final previous = leading ? start : end;
     if (leading) {
-      start = (clip.start + delta).clamp(clip.minStart, end - 1);
+      start = (clip.start + delta).clamp(slot.minStart, end - 1);
     } else {
-      end = (clip.end + delta).clamp(start + 1, clip.maxEnd);
+      end = (clip.end + delta).clamp(start + 1, slot.maxEnd);
     }
     return previous != (leading ? start : end);
   }

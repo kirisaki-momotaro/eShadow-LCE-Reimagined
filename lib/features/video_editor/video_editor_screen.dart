@@ -158,13 +158,25 @@ class _VideoEditorScreenState extends State<VideoEditorScreen> {
     await _edit(() async {
       await _project.setClipRange(index, start, end);
       if (!mounted) return;
-      final offset = _project.clips
-          .take(index)
-          .fold(0, (total, clip) => total + clip.frameCount);
-      _seek(offset + (viewFrame - start).clamp(0, end - start - 1));
+      final clip = _project.clips[index];
+      _seek(
+        clip.timelineStart +
+            (viewFrame - clip.start).clamp(0, clip.frameCount - 1),
+      );
     }, labels);
     if (mounted && _sourcePreview != null) _seek(_frame);
   }
+
+  Future<void> _moveClip(
+    int index,
+    int targetFrame,
+    VideoEditorStrings labels,
+  ) => _edit(() async {
+    final moved = await _project.moveClip(index, targetFrame);
+    if (!mounted) return;
+    _selected = moved;
+    _seek(_project.clips[moved].timelineStart);
+  }, labels);
 
   void _togglePlayback() {
     if (_playing) {
@@ -283,6 +295,8 @@ class _VideoEditorScreenState extends State<VideoEditorScreen> {
     }
   }
 
+  static const _stagePaper = Color(0xfff4f4f4);
+
   @override
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
@@ -290,200 +304,253 @@ class _VideoEditorScreenState extends State<VideoEditorScreen> {
     final clips = _project.clips;
     final frames = _project.frameCount;
     final hasFilm = frames > 0;
-    var start = 0;
-    final starts = <int>[];
-    for (final clip in clips) {
-      starts.add(start);
-      start += clip.frameCount;
-    }
 
     return LayoutBuilder(
       builder: (context, constraints) {
-        final margin = constraints.maxWidth < 680 ? 20.0 : 40.0;
-        final previewWidth = math.max(
-          360.0,
-          constraints.maxHeight * 0.39 * 16 / 9,
-        );
+        final compact = constraints.maxWidth < 680;
+        final margin = compact ? 16.0 : 24.0;
+        final previewHeight = (constraints.maxHeight - (compact ? 340 : 410))
+            .clamp(160.0, 390.0);
+        final previewWidth = previewHeight * 16 / 9;
         return SingleChildScrollView(
-          padding: EdgeInsets.fromLTRB(margin, 18, margin, 28),
-          child: Center(
-            child: ConstrainedBox(
-              constraints: const BoxConstraints(maxWidth: 1184),
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.stretch,
+          padding: EdgeInsets.fromLTRB(margin, 14, margin, 16),
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: [
+              Wrap(
+                alignment: WrapAlignment.spaceBetween,
+                crossAxisAlignment: WrapCrossAlignment.center,
+                runSpacing: 12,
+                spacing: 16,
                 children: [
-                  Wrap(
-                    alignment: WrapAlignment.spaceBetween,
-                    crossAxisAlignment: WrapCrossAlignment.center,
-                    runSpacing: 12,
-                    spacing: 16,
-                    children: [
-                      Text(
-                        labels.title,
-                        style: theme.textTheme.headlineMedium?.copyWith(
-                          fontWeight: FontWeight.w800,
-                        ),
-                      ),
-                      Wrap(
-                        spacing: 10,
-                        runSpacing: 8,
-                        children: [
-                          OutlinedButton.icon(
-                            onPressed: _busy ? null : _back,
-                            icon: const Icon(Icons.arrow_back),
-                            label: Text(labels.back),
-                          ),
-                          FilledButton.icon(
-                            onPressed: _busy || !hasFilm
-                                ? null
-                                : () => _export(labels),
-                            icon: _exporting
-                                ? const SizedBox.square(
-                                    dimension: 17,
-                                    child: CircularProgressIndicator(
-                                      strokeWidth: 2,
-                                    ),
-                                  )
-                                : const Icon(Icons.file_download_outlined),
-                            label: Text(
-                              _exporting ? labels.exporting : labels.export,
-                            ),
-                          ),
-                        ],
-                      ),
-                    ],
-                  ),
-                  const SizedBox(height: 20),
-                  Center(
-                    child: ConstrainedBox(
-                      constraints: BoxConstraints(maxWidth: previewWidth),
-                      child: AspectRatio(
-                        aspectRatio: 16 / 9,
-                        child: ClipRRect(
-                          borderRadius: BorderRadius.circular(12),
-                          child: ColoredBox(
-                            color: hasFilm
-                                ? Colors.black
-                                : theme.colorScheme.surfaceContainerHighest,
-                            child: hasFilm
-                                ? _previewFailed
-                                      ? Center(
-                                          child: Text(
-                                            labels.previewError,
-                                            style: const TextStyle(
-                                              color: Colors.white,
-                                            ),
-                                          ),
-                                        )
-                                      : RawImage(
-                                          image: _preview,
-                                          fit: BoxFit.contain,
-                                        )
-                                : Center(
-                                    child: Padding(
-                                      padding: const EdgeInsets.all(14),
-                                      child: Column(
-                                        mainAxisSize: MainAxisSize.min,
-                                        children: [
-                                          const Icon(
-                                            Icons.movie_outlined,
-                                            size: 34,
-                                          ),
-                                          const SizedBox(height: 9),
-                                          Text(
-                                            labels.empty,
-                                            style: theme.textTheme.titleLarge,
-                                          ),
-                                          const SizedBox(height: 5),
-                                          Text(
-                                            labels.emptyHint,
-                                            textAlign: TextAlign.center,
-                                          ),
-                                        ],
-                                      ),
-                                    ),
-                                  ),
-                          ),
-                        ),
+                  Semantics(
+                    header: true,
+                    child: Text(
+                      labels.title,
+                      style: TextStyle(
+                        fontFamily: 'DejaVu Serif',
+                        fontSize: compact ? 31 : 36,
+                        fontWeight: FontWeight.w700,
+                        letterSpacing: -1.2,
                       ),
                     ),
                   ),
-                  if (hasFilm) ...[
-                    const SizedBox(height: 8),
-                    _playbackBar(labels, frames),
-                    const Divider(height: 14),
-                    const SizedBox(height: 8),
-                    Wrap(
-                      alignment: WrapAlignment.spaceBetween,
-                      crossAxisAlignment: WrapCrossAlignment.center,
-                      spacing: 12,
-                      children: [
-                        Text(labels.takes, style: theme.textTheme.titleLarge),
-                        TextButton.icon(
-                          onPressed: _busy ? null : _back,
-                          icon: const Icon(Icons.add),
-                          label: Text(labels.recordAnother),
-                        ),
-                      ],
-                    ),
-                    const SizedBox(height: 3),
-                    VideoTimeline(
-                      clips: clips,
-                      frame: _frame,
-                      selected: _selected,
-                      enabled: !_busy,
-                      onSeek: _seek,
-                      onSelect: (index, frame) {
-                        _selected = index;
-                        _seek(frame);
-                      },
-                      onEdgePreview: _previewEdge,
-                      onEdgeDone: (index, start, end) =>
-                          _setClipRange(index, start, end, labels),
-                      onCancelPreview: () => _seek(_frame),
-                      thumbnailAt: (frame) => _thumbnails.putIfAbsent(
-                        frame,
-                        () => _project.frameAt(frame),
+                  if (hasFilm)
+                    FilledButton.icon(
+                      onPressed: _busy ? null : () => _export(labels),
+                      icon: _exporting
+                          ? const SizedBox.square(
+                              dimension: 17,
+                              child: CircularProgressIndicator(strokeWidth: 2),
+                            )
+                          : const Icon(Icons.file_download_outlined),
+                      label: Text(
+                        _exporting ? labels.exporting : labels.export,
                       ),
                     ),
-                    const SizedBox(height: 8),
-                    _timelineActions(clips, starts, labels),
-                  ],
                 ],
               ),
-            ),
+              const SizedBox(height: 12),
+              DecoratedBox(
+                decoration: BoxDecoration(
+                  color: theme.colorScheme.primary,
+                  borderRadius: BorderRadius.circular(14),
+                ),
+                child: Padding(
+                  padding: const EdgeInsets.all(10),
+                  child: hasFilm
+                      ? Column(
+                          children: [
+                            ConstrainedBox(
+                              constraints: BoxConstraints(
+                                maxWidth: previewWidth,
+                              ),
+                              child: AspectRatio(
+                                aspectRatio: 16 / 9,
+                                child: ClipRRect(
+                                  borderRadius: BorderRadius.circular(6),
+                                  child: ColoredBox(
+                                    color: Colors.black,
+                                    child: _previewFailed
+                                        ? Center(
+                                            child: Text(
+                                              labels.previewError,
+                                              textAlign: TextAlign.center,
+                                              style: const TextStyle(
+                                                color: Colors.white,
+                                              ),
+                                            ),
+                                          )
+                                        : RawImage(
+                                            image: _preview,
+                                            fit: BoxFit.contain,
+                                          ),
+                                  ),
+                                ),
+                              ),
+                            ),
+                            const SizedBox(height: 7),
+                            ConstrainedBox(
+                              constraints: BoxConstraints(
+                                maxWidth: previewWidth,
+                              ),
+                              child: _playbackBar(labels, frames),
+                            ),
+                          ],
+                        )
+                      : _emptyPreview(labels),
+                ),
+              ),
+              if (hasFilm) ...[
+                const SizedBox(height: 12),
+                DecoratedBox(
+                  decoration: BoxDecoration(
+                    color: const Color(0xffececec),
+                    borderRadius: BorderRadius.circular(14),
+                  ),
+                  child: Padding(
+                    padding: const EdgeInsets.symmetric(
+                      horizontal: 14,
+                      vertical: 8,
+                    ),
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.stretch,
+                      children: [
+                        Text(
+                          labels.takes,
+                          style: const TextStyle(
+                            fontFamily: 'DejaVu Serif',
+                            fontSize: 20,
+                            fontWeight: FontWeight.w700,
+                          ),
+                        ),
+                        const SizedBox(height: 4),
+                        VideoTimeline(
+                          clips: clips,
+                          frame: _frame,
+                          selected: _selected,
+                          enabled: !_busy,
+                          onSeek: _seek,
+                          onSelect: (index, frame) {
+                            _selected = index;
+                            _seek(frame);
+                          },
+                          onMove: (index, target) =>
+                              _moveClip(index, target, labels),
+                          onEdgePreview: _previewEdge,
+                          onEdgeDone: (index, start, end) =>
+                              _setClipRange(index, start, end, labels),
+                          onCancelPreview: () => _seek(_frame),
+                          thumbnailAt: (frame) => _thumbnails.putIfAbsent(
+                            frame,
+                            () => _project.frameAt(frame),
+                          ),
+                        ),
+                        const SizedBox(height: 4),
+                        _timelineActions(clips, labels),
+                      ],
+                    ),
+                  ),
+                ),
+              ],
+            ],
           ),
         );
       },
     );
   }
 
+  Widget _emptyPreview(VideoEditorStrings labels) {
+    return Container(
+      constraints: const BoxConstraints(minHeight: 250),
+      decoration: BoxDecoration(
+        border: Border.all(color: const Color(0xff666666)),
+        borderRadius: BorderRadius.circular(8),
+      ),
+      alignment: Alignment.center,
+      padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 24),
+      child: Column(
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          const Icon(Icons.movie_outlined, color: _stagePaper, size: 33),
+          const SizedBox(height: 9),
+          Text(
+            labels.empty,
+            textAlign: TextAlign.center,
+            style: const TextStyle(
+              color: _stagePaper,
+              fontFamily: 'DejaVu Serif',
+              fontSize: 25,
+              fontWeight: FontWeight.w700,
+            ),
+          ),
+          const SizedBox(height: 5),
+          Text(
+            labels.emptyHint,
+            textAlign: TextAlign.center,
+            style: const TextStyle(color: Color(0xffdedede)),
+          ),
+          const SizedBox(height: 15),
+          FilledButton.icon(
+            onPressed: _busy ? null : _back,
+            style: FilledButton.styleFrom(
+              backgroundColor: _stagePaper,
+              foregroundColor: Theme.of(context).colorScheme.primary,
+              shape: const StadiumBorder(),
+            ),
+            icon: const Icon(Icons.arrow_back, size: 18),
+            label: Text(labels.back),
+          ),
+        ],
+      ),
+    );
+  }
+
   Widget _playbackBar(VideoEditorStrings labels, int frames) {
+    final colors = Theme.of(context).colorScheme;
     return Row(
       children: [
-        IconButton(
-          tooltip: labels.start,
-          onPressed: _busy ? null : () => _seek(0),
-          icon: const Icon(Icons.first_page),
+        Expanded(
+          child: Align(
+            alignment: Alignment.centerRight,
+            child: IconButton(
+              tooltip: labels.start,
+              color: _stagePaper,
+              onPressed: _busy ? null : () => _seek(0),
+              icon: const Icon(Icons.first_page),
+            ),
+          ),
         ),
         IconButton.filled(
           tooltip: _playing ? labels.pause : labels.play,
+          style: IconButton.styleFrom(
+            backgroundColor: _stagePaper,
+            foregroundColor: colors.primary,
+          ),
           onPressed: _busy || _sourcePreview != null ? null : _togglePlayback,
           icon: Icon(_playing ? Icons.pause : Icons.play_arrow),
         ),
-        const SizedBox(width: 14),
-        Text('${videoTime(_frame)} / ${videoTime(frames)}'),
+        Expanded(
+          child: Padding(
+            padding: const EdgeInsets.only(left: 12),
+            child: Text(
+              '${videoTime(_frame)} / ${videoTime(frames)}',
+              style: const TextStyle(
+                color: _stagePaper,
+                fontFeatures: [ui.FontFeature.tabularFigures()],
+              ),
+            ),
+          ),
+        ),
       ],
     );
   }
 
-  Widget _timelineActions(
-    List<VideoClip> clips,
-    List<int> starts,
-    VideoEditorStrings labels,
-  ) {
-    final index = starts.lastIndexWhere((start) => start <= _frame);
-    final localFrame = _frame - starts[index];
+  Widget _timelineActions(List<VideoClip> clips, VideoEditorStrings labels) {
+    final index = clips.indexWhere(
+      (clip) => clip.timelineStart <= _frame && _frame < clip.timelineEnd,
+    );
+    final localFrame = index < 0 ? 0 : _frame - clips[index].timelineStart;
     return Wrap(
       spacing: 8,
       runSpacing: 4,

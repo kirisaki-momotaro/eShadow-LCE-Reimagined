@@ -41,15 +41,14 @@ void main() {
     );
     await tester.pumpAndSettle();
     expect(find.text('Δεν υπάρχουν λήψεις'), findsOneWidget);
-    final export = find.widgetWithText(FilledButton, 'Εξαγωγή βίντεο');
-    expect(tester.widget<FilledButton>(export).onPressed, isNull);
+    expect(find.text('Εξαγωγή βίντεο'), findsNothing);
     await tester.tap(find.text('Πίσω στη σκηνή'));
     expect(returned, isTrue);
     expect(tester.takeException(), isNull);
   });
 
   testWidgets(
-    'Timeline edges trim and re-expand footage, then split at the playhead',
+    'Timeline keeps gaps, trims, splits, and reorders takes at a fixed scale',
     (tester) async {
       final project = await tester.runAsync(() async {
         final directory = await Directory.systemTemp.createTemp(
@@ -80,16 +79,27 @@ void main() {
         return project;
       });
       addTearDown(project!.dispose);
-      await tester.binding.setSurfaceSize(const Size(1280, 800));
+      await tester.binding.setSurfaceSize(const Size(1280, 720));
       addTearDown(() => tester.binding.setSurfaceSize(null));
       await tester.pumpWidget(
         MaterialApp(
           home: Scaffold(
-            body: VideoEditorScreen(project: project, onBackToStage: () {}),
+            body: Column(
+              children: [
+                const SizedBox(height: 74),
+                Expanded(
+                  child: VideoEditorScreen(
+                    project: project,
+                    onBackToStage: () {},
+                  ),
+                ),
+              ],
+            ),
           ),
         ),
       );
       await tester.pumpAndSettle();
+      expect(tester.getBottomLeft(find.text('Split here')).dy, lessThan(720));
       final first = find.byKey(const ValueKey('timeline-clip-0'));
       final second = find.byKey(const ValueKey('timeline-clip-1'));
       final handle = find.byKey(const ValueKey('trim-start'));
@@ -129,8 +139,21 @@ void main() {
         expect(tester.widget<VideoTimeline>(timeline).enabled, isTrue);
       }
 
+      final firstBeforeTrim = tester.getTopLeft(first).dx;
+      final secondBeforeTrim = tester.getTopLeft(second).dx;
       await edit(() => tester.drag(handle, const Offset(48, 0)));
       expect(project.clips.first.start, 4);
+      expect(project.clips.first.timelineStart, 4);
+      expect(tester.getTopLeft(first).dx, firstBeforeTrim + 48);
+      expect(tester.getTopLeft(second).dx, secondBeforeTrim);
+      final gapRuler = tester.getRect(
+        find.byKey(const ValueKey('timeline-ruler')),
+      );
+      await tester.tapAt(Offset(firstBeforeTrim + 24, gapRuler.center.dy));
+      await tester.pumpAndSettle();
+      expect(find.text('0:00.10 / 0:02.00'), findsOneWidget);
+      final splitAction = find.widgetWithText(OutlinedButton, 'Split here');
+      expect(tester.widget<OutlinedButton>(splitAction).onPressed, isNull);
       await edit(() => tester.drag(handle, const Offset(-48, 0)));
       expect(project.clips.first.start, 0);
 
@@ -153,6 +176,28 @@ void main() {
       await edit(() => tester.tap(find.text('Split here')));
       expect(project.clips.map((clip) => clip.takeNumber), [1, 1, 2]);
       expect(project.frameCount, 40);
+
+      final third = find.byKey(const ValueKey('timeline-clip-2'));
+      final takeCenter = tester.getCenter(third);
+      final grabOffset = takeCenter.dx - tester.getTopLeft(third).dx;
+      final blankFrame52 = firstBeforeTrim + 52 * 12 + grabOffset;
+      await edit(
+        () => tester.dragFrom(
+          takeCenter,
+          Offset(blankFrame52 - takeCenter.dx, 0),
+        ),
+      );
+      expect(project.clips.last.timelineStart, 52);
+      expect(project.frameCount, 72);
+      final movedCenter = tester.getCenter(third);
+      await edit(
+        () => tester.dragFrom(
+          movedCenter,
+          Offset(firstBeforeTrim + grabOffset - movedCenter.dx, 0),
+        ),
+      );
+      expect(project.clips.map((clip) => clip.takeNumber), [2, 1, 1]);
+      expect(project.clips.first.timelineStart, 0);
       expect(tester.takeException(), isNull);
     },
   );
