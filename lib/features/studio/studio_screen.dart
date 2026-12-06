@@ -236,7 +236,10 @@ class _StudioScreenState extends State<StudioScreen> {
     }
   }
 
-  void _editScenery() => setState(() => _editingScenery = true);
+  void _editScenery() {
+    setState(() => _editingScenery = true);
+    _stageFocus.requestFocus();
+  }
 
   void _closeScenery() {
     if (_editingScenery) setState(() => _editingScenery = false);
@@ -300,17 +303,6 @@ class _StudioScreenState extends State<StudioScreen> {
     },
   );
 
-  Widget _sceneryOverlay() => Align(
-    alignment: Alignment.topRight,
-    child: Padding(
-      padding: const EdgeInsets.all(8),
-      child: SizedBox(
-        width: 232,
-        child: SceneryInspector(controller: _stage, onClose: _closeScenery),
-      ),
-    ),
-  );
-
   @override
   Widget build(BuildContext context) {
     final labels = StudioStrings(Localizations.localeOf(context));
@@ -329,6 +321,18 @@ class _StudioScreenState extends State<StudioScreen> {
                 lockedToStage: _recorder.isRecording || _recordingBusy,
                 onPageChanged: _openPage,
                 onLanguageChanged: widget.onLanguageChanged,
+              ),
+            if (_page == StudioPage.stage && !_presenting && _editingScenery)
+              CallbackShortcuts(
+                bindings: {
+                  const SingleActivator(LogicalKeyboardKey.escape):
+                      _closeScenery,
+                },
+                child: SceneryInspector(
+                  controller: _stage,
+                  onClose: _closeScenery,
+                  onSelectionChanged: _stageFocus.requestFocus,
+                ),
               ),
             Expanded(
               key: const ValueKey('studio-view'),
@@ -372,8 +376,6 @@ class _StudioScreenState extends State<StudioScreen> {
                                   },
                                 ),
                               ),
-                              if (_editingScenery && !_presenting)
-                                _sceneryOverlay(),
                               if (_presenting)
                                 Positioned(
                                   top: 12,

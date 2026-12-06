@@ -1,5 +1,6 @@
 import 'dart:math' as math;
 
+import 'package:flutter/gestures.dart' show PointerDeviceKind;
 import 'package:material_ui/material_ui.dart';
 
 import '../../l10n/studio_strings.dart';
@@ -10,126 +11,181 @@ class SceneryInspector extends StatelessWidget {
     super.key,
     required this.controller,
     required this.onClose,
+    this.onSelectionChanged,
   });
 
   final StageController controller;
   final VoidCallback onClose;
+  final VoidCallback? onSelectionChanged;
 
   @override
   Widget build(BuildContext context) {
     final locale = Localizations.localeOf(context);
     final labels = StudioStrings(locale);
     final colors = Theme.of(context).colorScheme;
+    final scroll = ScrollConfiguration.of(context);
     return Material(
       color: colors.surface,
-      elevation: 3,
-      shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(8)),
-      clipBehavior: Clip.antiAlias,
-      child: ListenableBuilder(
-        listenable: controller,
-        builder: (context, child) {
-          final backdrop = controller.backdrop;
-          final active = controller.backdropSelected
-              ? backdrop
-              : controller.selectedProp?.item;
-          final pinned = controller.selectedSceneryPinned;
-          final canTransform = active != null && !pinned;
-          return Column(
-            mainAxisSize: MainAxisSize.min,
-            children: [
-              Row(
-                children: [
-                  Expanded(
-                    child: PopupMenuButton<VoidCallback>(
-                      tooltip: labels.selectScenery,
-                      onSelected: (select) => select(),
-                      itemBuilder: (context) => [
-                        if (backdrop != null)
-                          CheckedPopupMenuItem(
-                            value: controller.selectBackdrop,
-                            checked: controller.backdropSelected,
-                            child: Text(backdrop.nameFor(locale)),
-                          ),
-                        for (final prop in controller.objects)
-                          if (!prop.item.isFigure)
-                            CheckedPopupMenuItem(
-                              value: () => controller.selectProp(prop),
-                              checked: controller.selectedProp == prop,
-                              child: Text(prop.item.nameFor(locale)),
+      child: DecoratedBox(
+        decoration: BoxDecoration(
+          border: Border(bottom: BorderSide(color: colors.outlineVariant)),
+        ),
+        child: Center(
+          child: ConstrainedBox(
+            constraints: const BoxConstraints(maxWidth: 680),
+            child: Padding(
+              padding: const EdgeInsets.symmetric(horizontal: 12),
+              child: SizedBox(
+                height: 52,
+                child: ListenableBuilder(
+                  listenable: controller,
+                  builder: (context, child) {
+                    final backdrop = controller.backdrop;
+                    final active = controller.backdropSelected
+                        ? backdrop
+                        : controller.selectedProp?.item;
+                    final pinned = controller.selectedSceneryPinned;
+                    final editable = active != null && !pinned;
+                    return LayoutBuilder(
+                      builder: (context, constraints) => Row(
+                        children: [
+                          SizedBox(
+                            width: (constraints.maxWidth * .4).clamp(
+                              104.0,
+                              250.0,
                             ),
-                      ],
-                      child: Padding(
-                        padding: const EdgeInsets.symmetric(
-                          horizontal: 12,
-                          vertical: 14,
-                        ),
-                        child: Row(
-                          children: [
-                            Expanded(
-                              child: Text(
-                                active?.nameFor(locale) ?? labels.selectScenery,
-                                overflow: TextOverflow.ellipsis,
+                            child: PopupMenuButton<VoidCallback>(
+                              tooltip: labels.selectScenery,
+                              position: PopupMenuPosition.under,
+                              onSelected: (select) {
+                                select();
+                                onSelectionChanged?.call();
+                              },
+                              itemBuilder: (context) => [
+                                if (backdrop != null)
+                                  CheckedPopupMenuItem(
+                                    value: controller.selectBackdrop,
+                                    checked: controller.backdropSelected,
+                                    child: Text(backdrop.nameFor(locale)),
+                                  ),
+                                for (final prop in controller.objects)
+                                  if (!prop.item.isFigure)
+                                    CheckedPopupMenuItem(
+                                      value: () => controller.selectProp(prop),
+                                      checked: controller.selectedProp == prop,
+                                      child: Text(prop.item.nameFor(locale)),
+                                    ),
+                              ],
+                              child: Padding(
+                                padding: const EdgeInsets.symmetric(
+                                  horizontal: 10,
+                                  vertical: 14,
+                                ),
+                                child: Row(
+                                  children: [
+                                    Expanded(
+                                      child: Text(
+                                        active?.nameFor(locale) ??
+                                            labels.selectScenery,
+                                        maxLines: 1,
+                                        overflow: TextOverflow.ellipsis,
+                                      ),
+                                    ),
+                                    const SizedBox(width: 4),
+                                    const Icon(Icons.expand_more, size: 16),
+                                  ],
+                                ),
                               ),
                             ),
-                            const Icon(Icons.expand_more, size: 16),
-                          ],
-                        ),
+                          ),
+                          IconButton(
+                            onPressed: active == null
+                                ? null
+                                : controller.toggleSelectedSceneryPin,
+                            tooltip: pinned ? labels.unpin : labels.pin,
+                            icon: Icon(
+                              pinned ? Icons.push_pin : Icons.push_pin_outlined,
+                            ),
+                          ),
+                          const VerticalDivider(
+                            width: 12,
+                            indent: 12,
+                            endIndent: 12,
+                          ),
+                          Expanded(
+                            child: ScrollConfiguration(
+                              behavior: scroll.copyWith(
+                                dragDevices: {
+                                  ...scroll.dragDevices,
+                                  PointerDeviceKind.mouse,
+                                },
+                              ),
+                              child: SingleChildScrollView(
+                                scrollDirection: Axis.horizontal,
+                                child: Row(
+                                  children: [
+                                    IconButton(
+                                      onPressed: editable
+                                          ? () => controller
+                                                .scaleSelectedScenery(1 / 1.15)
+                                          : null,
+                                      tooltip: labels.smaller,
+                                      icon: const Icon(Icons.remove),
+                                    ),
+                                    IconButton(
+                                      onPressed: editable
+                                          ? () => controller
+                                                .scaleSelectedScenery(1.15)
+                                          : null,
+                                      tooltip: labels.larger,
+                                      icon: const Icon(Icons.add),
+                                    ),
+                                    IconButton(
+                                      onPressed: editable
+                                          ? () => controller
+                                                .rotateSelectedScenery(
+                                                  -math.pi / 12,
+                                                )
+                                          : null,
+                                      tooltip: labels.turnLeft,
+                                      icon: const Icon(Icons.rotate_left),
+                                    ),
+                                    IconButton(
+                                      onPressed: editable
+                                          ? () => controller
+                                                .rotateSelectedScenery(
+                                                  math.pi / 12,
+                                                )
+                                          : null,
+                                      tooltip: labels.turnRight,
+                                      icon: const Icon(Icons.rotate_right),
+                                    ),
+                                    IconButton(
+                                      onPressed: editable
+                                          ? controller.flipSelectedScenery
+                                          : null,
+                                      tooltip: labels.flipHorizontally,
+                                      icon: const Icon(Icons.flip),
+                                    ),
+                                  ],
+                                ),
+                              ),
+                            ),
+                          ),
+                          IconButton(
+                            onPressed: onClose,
+                            tooltip: labels.done,
+                            icon: const Icon(Icons.close),
+                          ),
+                        ],
                       ),
-                    ),
-                  ),
-                  IconButton(
-                    onPressed: active == null
-                        ? null
-                        : controller.toggleSelectedSceneryPin,
-                    tooltip: pinned ? labels.unpin : labels.pin,
-                    icon: Icon(
-                      pinned ? Icons.push_pin : Icons.push_pin_outlined,
-                    ),
-                  ),
-                  IconButton(
-                    onPressed: onClose,
-                    tooltip: labels.done,
-                    icon: const Icon(Icons.close),
-                  ),
-                ],
+                    );
+                  },
+                ),
               ),
-              Divider(height: 1, color: colors.outlineVariant),
-              Wrap(
-                alignment: WrapAlignment.center,
-                children: [
-                  IconButton(
-                    onPressed: !canTransform
-                        ? null
-                        : () => controller.scaleSelectedScenery(1 / 1.15),
-                    tooltip: labels.smaller,
-                    icon: const Icon(Icons.remove),
-                  ),
-                  IconButton(
-                    onPressed: !canTransform
-                        ? null
-                        : () => controller.scaleSelectedScenery(1.15),
-                    tooltip: labels.larger,
-                    icon: const Icon(Icons.add),
-                  ),
-                  IconButton(
-                    onPressed: !canTransform
-                        ? null
-                        : () => controller.rotateSelectedScenery(-math.pi / 12),
-                    tooltip: labels.turnLeft,
-                    icon: const Icon(Icons.rotate_left),
-                  ),
-                  IconButton(
-                    onPressed: !canTransform
-                        ? null
-                        : () => controller.rotateSelectedScenery(math.pi / 12),
-                    tooltip: labels.turnRight,
-                    icon: const Icon(Icons.rotate_right),
-                  ),
-                ],
-              ),
-            ],
-          );
-        },
+            ),
+          ),
+        ),
       ),
     );
   }

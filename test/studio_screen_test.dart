@@ -1,4 +1,5 @@
 import 'package:eshadow/app.dart';
+import 'package:eshadow/features/stage/scenery_inspector.dart';
 import 'package:eshadow/features/stage/stage_view.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter/widgets.dart';
@@ -76,6 +77,13 @@ void main() {
     expect(find.byTooltip('Larger'), findsNothing);
     await chooseMore('Edit scenery');
 
+    final inspector = find.byType(SceneryInspector);
+    final row = tester.getRect(inspector);
+    expect(row.top, greaterThan(tester.getRect(navigation).bottom));
+    expect(row.bottom, lessThan(tester.getRect(find.byType(StageView)).top));
+    expect(tester.getCenter(find.byTooltip('Larger')).dy, row.center.dy);
+    expect(tester.getCenter(find.byTooltip('Done')).dy, row.center.dy);
+
     final larger = find.byWidgetPredicate(
       (widget) => widget is IconButton && widget.tooltip == 'Larger',
     );
@@ -92,9 +100,15 @@ void main() {
     );
     await tester.pumpAndSettle();
     expect(stage.controller.selectedProp?.item.nameEn, 'Karagiozis’s Hut');
+    await tester.sendKeyEvent(LogicalKeyboardKey.escape);
+    await tester.pumpAndSettle();
+    expect(inspector, findsNothing);
+    await chooseMore('Edit scenery');
     await tester.tap(larger);
     await tester.tap(find.byTooltip('Turn right'));
+    await tester.tap(find.byTooltip('Flip horizontally'));
     await tester.pumpAndSettle();
+    expect(stage.controller.selectedProp?.parts.single.mirrored, isTrue);
     await tester.tap(find.byTooltip('Pin'));
     await tester.pumpAndSettle();
     expect(stage.controller.selectedSceneryPinned, isTrue);
@@ -102,7 +116,7 @@ void main() {
     await tester.tap(find.byTooltip('Unpin'));
     await tester.pumpAndSettle();
     expect(stage.controller.selectedSceneryPinned, isFalse);
-    await tester.tap(find.byTooltip('Done'));
+    await tester.sendKeyEvent(LogicalKeyboardKey.escape);
     await tester.pumpAndSettle();
     expect(larger, findsNothing);
 

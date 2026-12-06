@@ -90,6 +90,8 @@ class StudioStrings {
   String get larger => _text('Larger', 'Μεγαλύτερο');
   String get turnLeft => _text('Turn left', 'Στροφή αριστερά');
   String get turnRight => _text('Turn right', 'Στροφή δεξιά');
+  String get flipHorizontally =>
+      _text('Flip horizontally', 'Οριζόντιος κατοπτρισμός');
   String get backdrop => _text('Backdrop', 'Φόντο');
   String get prop => _text('Prop', 'Αντικείμενο');
 
