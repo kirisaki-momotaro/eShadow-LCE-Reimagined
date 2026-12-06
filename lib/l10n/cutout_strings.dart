@@ -31,6 +31,14 @@ class CutoutStrings {
     'Could not remove the background. Try again or choose another photo.',
     'Η αφαίρεση φόντου απέτυχε. Δοκιμάστε ξανά ή επιλέξτε άλλη φωτογραφία.',
   );
+  String get modelUnavailable => _text(
+    'The background removal model could not be opened. Restart eShadow from the complete app folder, or continue with the original photo.',
+    'Το μοντέλο αφαίρεσης φόντου δεν άνοιξε. Ανοίξτε ξανά το eShadow από τον πλήρη φάκελο της εφαρμογής ή συνεχίστε με την αρχική φωτογραφία.',
+  );
+  String get runtimeUnavailable => _text(
+    'The background removal engine could not start. Open eShadow from the complete app folder, or continue with the original photo.',
+    'Η μηχανή αφαίρεσης φόντου δεν ξεκίνησε. Ανοίξτε το eShadow από τον πλήρη φάκελο της εφαρμογής ή συνεχίστε με την αρχική φωτογραφία.',
+  );
   String get exportFailed => _text(
     'Could not save the PNG. Choose a new filename in a writable folder.',
     'Η αποθήκευση PNG απέτυχε. Επιλέξτε νέο όνομα αρχείου σε φάκελο όπου μπορείτε να αποθηκεύσετε.',

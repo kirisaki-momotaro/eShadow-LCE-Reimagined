@@ -21,6 +21,8 @@ enum _Notice {
   dropOne,
   importFailed,
   removalFailed,
+  modelUnavailable,
+  runtimeUnavailable,
   exportFailed,
   saveFailed,
   exported,
@@ -71,7 +73,17 @@ class _CutoutScreenState extends State<CutoutScreen> {
       await action();
     } catch (error) {
       debugPrint('${operation.name}: $error');
-      if (mounted) setState(() => _notice = failure);
+      if (mounted) {
+        setState(
+          () => _notice = switch (error) {
+            CutoutDependencyException(dependency: CutoutDependency.model) =>
+              _Notice.modelUnavailable,
+            CutoutDependencyException(dependency: CutoutDependency.runtime) =>
+              _Notice.runtimeUnavailable,
+            _ => failure,
+          },
+        );
+      }
     } finally {
       if (mounted) setState(() => _busy = null);
     }
@@ -216,6 +228,8 @@ class _CutoutScreenState extends State<CutoutScreen> {
     _Notice.saveFailed => _labels.saveFailed,
     _Notice.importFailed => _labels.importFailed,
     _Notice.removalFailed => _labels.removalFailed,
+    _Notice.modelUnavailable => _labels.modelUnavailable,
+    _Notice.runtimeUnavailable => _labels.runtimeUnavailable,
     _Notice.exportFailed => _labels.exportFailed,
     _Notice.exported => _labels.exported,
     null => switch (_busy) {
