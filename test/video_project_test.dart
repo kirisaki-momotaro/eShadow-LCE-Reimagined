@@ -1,3 +1,4 @@
+import 'dart:convert';
 import 'dart:io';
 import 'dart:typed_data';
 
@@ -85,6 +86,65 @@ void main() {
     expect(await reopened.frameAt(0), frames[3]);
     expect(await storage.list().where((e) => e is Directory).length, 1);
   });
+
+  test(
+    'either edge can expand after restart without crossing split boundaries',
+    () async {
+      final project = await VideoProject.open(directory: storage);
+      await project.append(first);
+      await project.setClipRange(0, 1, 2);
+      expect(await project.sourceFrameAt(0, 0), frames[0]);
+      expect(await project.sourceFrameAt(0, 2), frames[2]);
+      await project.setClipRange(0, 0, 3);
+      expect(await project.frameAt(2), frames[2]);
+      await project.setClipRange(0, 0, 2);
+      await project.split(0, 1);
+      project.dispose();
+      final saved = await VideoProject.open(directory: storage);
+      addTearDown(saved.dispose);
+      expect(saved.clips.map((c) => (c.minStart, c.maxEnd)), [(0, 1), (1, 3)]);
+      await expectLater(saved.setClipRange(0, 0, 2), throwsRangeError);
+      await expectLater(saved.sourceFrameAt(0, 1), throwsRangeError);
+      await expectLater(saved.setClipRange(1, 0, 2), throwsRangeError);
+      await saved.setClipRange(1, 1, 3);
+      expect(saved.frameCount, 3);
+      expect(await saved.frameAt(1), frames[1]);
+      await saved.remove(0);
+      await expectLater(saved.setClipRange(0, 0, 3), throwsRangeError);
+    },
+  );
+
+  test(
+    'older projects retain their visible ranges and safe expansion limits',
+    () async {
+      final project = await VideoProject.open(directory: storage);
+      await project.append(first);
+      await project.append(second);
+      await project.split(0, 2);
+      await project.trim(0, 0, 1);
+      await project.trim(2, 1, 2);
+      project.dispose();
+      final manifest = File('${storage.path}/project.json');
+      final legacy = jsonDecode(await manifest.readAsString());
+      legacy['version'] = 1;
+      for (final clip in legacy['clips']) {
+        clip.remove('minStart');
+        clip.remove('maxEnd');
+      }
+      await manifest.writeAsString(jsonEncode(legacy));
+      final migrated = await VideoProject.open(directory: storage);
+      addTearDown(migrated.dispose);
+      expect(migrated.clips.map((c) => (c.minStart, c.maxEnd)), [
+        (0, 1),
+        (2, 3),
+        (0, 2),
+      ]);
+      expect(migrated.clips[2].start, 1);
+      await migrated.setClipRange(2, 0, 2);
+      expect(await migrated.frameAt(2), frames[3]);
+      expect(jsonDecode(await manifest.readAsString())['version'], 2);
+    },
+  );
 
   test('concurrent windows preserve takes and reject stale edits', () async {
     final a = await VideoProject.open(directory: storage);

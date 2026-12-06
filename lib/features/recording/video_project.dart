@@ -14,20 +14,46 @@ class VideoClip {
     this._source,
     this.start,
     this.end,
+    this.minStart,
+    this.maxEnd,
   );
   final String _take;
   final StageAviSource _source;
-  final int takeNumber, start, end;
+  final int takeNumber, start, end, minStart, maxEnd;
   int get frameCount => end - start;
   String get name => 'Take $takeNumber';
 
-  VideoClip _range(int from, int to) =>
-      VideoClip._(_take, takeNumber, _source, from, to);
+  VideoClip _range(int from, int to, {int? first, int? last}) {
+    RangeError.checkValueInInterval(from, minStart, maxEnd - 1);
+    RangeError.checkValueInInterval(to, from + 1, maxEnd);
+    return VideoClip._(
+      _take,
+      takeNumber,
+      _source,
+      from,
+      to,
+      first ?? minStart,
+      last ?? maxEnd,
+    );
+  }
+
+  Future<Uint8List> _frame(int absoluteFrame) async {
+    RangeError.checkValueInInterval(absoluteFrame, minStart, maxEnd - 1);
+    final input = await _source.file.open();
+    try {
+      return await _source.readFrame(input, absoluteFrame);
+    } finally {
+      await input.close();
+    }
+  }
+
   Map<String, dynamic> _json() => {
     'take': _take,
     'number': takeNumber,
     'start': start,
     'end': end,
+    'minStart': minStart,
+    'maxEnd': maxEnd,
   };
 }
 
@@ -88,7 +114,8 @@ class VideoProject extends ChangeNotifier {
     final data =
         jsonDecode(await _manifest.readAsString()) as Map<String, dynamic>;
     final revision = data['revision'];
-    if (data['version'] != 1 || revision is! int || revision < 1) {
+    final version = data['version'];
+    if ((version != 1 && version != 2) || revision is! int || revision < 1) {
       throw const FormatException('Invalid video project');
     }
     if (_revision == revision) return;
@@ -96,7 +123,10 @@ class VideoProject extends ChangeNotifier {
     final clips = <VideoClip>[];
     final next = data['nextTake'] as int;
     if (next < 1) throw const FormatException('Invalid take number');
-    for (final entry in data['clips'] as List) {
+    final entries = data['clips'] as List;
+    final previousEnd = <String, int>{};
+    for (int i = 0; i < entries.length; i++) {
+      final entry = entries[i];
       final take = entry['take'] as String;
       if (!RegExp(r'^take-[a-zA-Z0-9_-]+$').hasMatch(take))
         throw const FormatException('Invalid take path');
@@ -106,14 +136,28 @@ class VideoProject extends ChangeNotifier {
       final start = entry['start'] as int,
           end = entry['end'] as int,
           number = entry['number'] as int;
+      final int first, last;
+      if (version == 2) {
+        first = entry['minStart'] as int;
+        last = entry['maxEnd'] as int;
+      } else {
+        // Old projects kept only visible ranges. Preserve any gap between surviving splits.
+        first = previousEnd.containsKey(take) ? start : 0;
+        final hasNextPiece =
+            i + 1 < entries.length && entries[i + 1]['take'] == take;
+        last = hasNextPiece ? end : source.frameCount;
+      }
       if (number < 1 ||
           number >= next ||
-          start < 0 ||
+          first < (previousEnd[take] ?? 0) ||
+          start < first ||
           start >= end ||
-          end > source.frameCount) {
+          end > last ||
+          last > source.frameCount) {
         throw const FormatException('Invalid clip range');
       }
-      clips.add(VideoClip._(take, number, source, start, end));
+      previousEnd[take] = last;
+      clips.add(VideoClip._(take, number, source, start, end, first, last));
     }
     _set(clips, revision, next);
   }
@@ -137,7 +181,7 @@ class VideoProject extends ChangeNotifier {
     final temp = File('${_manifest.path}.pending');
     await temp.writeAsString(
       jsonEncode({
-        'version': 1,
+        'version': 2,
         'revision': revision,
         'nextTake': next,
         'clips': [for (final clip in clips) clip._json()],
@@ -156,7 +200,15 @@ class VideoProject extends ChangeNotifier {
         await recording.copy('${folder.path}/stage.avi'),
       );
       final take = folder.uri.pathSegments.where((p) => p.isNotEmpty).last;
-      final clip = VideoClip._(take, _nextTake, source, 0, source.frameCount);
+      final clip = VideoClip._(
+        take,
+        _nextTake,
+        source,
+        0,
+        source.frameCount,
+        0,
+        source.frameCount,
+      );
       await _commit([..._clips, clip], _nextTake + 1);
     } catch (_) {
       await folder.delete(recursive: true);
@@ -189,10 +241,16 @@ class VideoProject extends ChangeNotifier {
     return [clip._range(clip.start + start, clip.start + end)];
   });
 
+  Future<void> setClipRange(int index, int absoluteStart, int absoluteEnd) =>
+      _edit(index, (clip) => [clip._range(absoluteStart, absoluteEnd)]);
+
   Future<void> split(int index, int frame) => _edit(index, (clip) {
     RangeError.checkValueInInterval(frame, 1, clip.frameCount - 1);
     final cut = clip.start + frame;
-    return [clip._range(clip.start, cut), clip._range(cut, clip.end)];
+    return [
+      clip._range(clip.start, cut, last: cut),
+      clip._range(cut, clip.end, first: cut),
+    ];
   });
 
   Future<void> remove(int index) => _edit(index, (_) => []);
@@ -202,17 +260,15 @@ class VideoProject extends ChangeNotifier {
     var index = projectFrame;
     for (final clip in _clips) {
       if (index < clip.frameCount) {
-        final input = await clip._source.file.open();
-        try {
-          return await clip._source.readFrame(input, clip.start + index);
-        } finally {
-          await input.close();
-        }
+        return clip._frame(clip.start + index);
       }
       index -= clip.frameCount;
     }
     throw RangeError.value(projectFrame);
   }
+
+  Future<Uint8List> sourceFrameAt(int clipIndex, int absoluteFrame) =>
+      _clips[clipIndex]._frame(absoluteFrame);
 
   Future<void> exportTo(String path) => _locked(() async {
     await _refresh();
