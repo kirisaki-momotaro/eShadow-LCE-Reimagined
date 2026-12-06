@@ -263,6 +263,7 @@ class StageController extends ChangeNotifier {
       }
       if (selectedProp == object) selectedProp = null;
       _removeSupport(object);
+      if (objects.indexOf(object) < _backdropLayer) _backdropLayer--;
       objects.remove(object);
       for (final body in bodies) {
         _world.destroyBody(body);
@@ -271,13 +272,34 @@ class StageController extends ChangeNotifier {
     notifyListeners();
   }
 
-  Iterable<CatalogItem> get items => [
-    if (backdrop != null) backdrop!,
-    for (final o in objects) o.item,
-  ];
+  int _backdropLayer = 0;
+
+  // A null layer is the full-screen backdrop. All other layers are physics objects.
+  Iterable<StageObject?> get layers sync* {
+    for (var i = 0; i <= objects.length; i++) {
+      if (backdrop != null && i == _backdropLayer) yield null;
+      if (i < objects.length) yield objects[i];
+    }
+  }
+
+  Iterable<CatalogItem> get items =>
+      layers.map((object) => object?.item ?? backdrop!);
+
+  void reorderLayer(int from, int to) {
+    final ordered = layers.toList();
+    final moved = ordered.removeAt(from);
+    ordered.insert(to, moved);
+    if (backdrop != null) _backdropLayer = ordered.indexOf(null);
+    objects
+      ..clear()
+      ..addAll(ordered.whereType<StageObject>());
+    notifyListeners();
+  }
+
   bool get moving => objects.any((o) => o.parts.any((p) => p.body.isAwake));
 
   void setBackdrop(CatalogItem? item) {
+    if (backdrop == null || item == null) _backdropLayer = 0;
     backdrop = item;
     _backdropPinned = false;
     backdropMirrored = false;
@@ -371,6 +393,7 @@ class StageController extends ChangeNotifier {
     );
     final left = objects.where((o) => !o.item.isFigure).length.isEven;
     final center = Offset(left ? 4 : 12, 8.4 - size.height * scale / 2);
+    if (_backdropLayer > 0) _backdropLayer++;
     objects.insert(
       0,
       StageObject(item, [_part(source, scale, center, scenery: true)]),
@@ -417,7 +440,10 @@ class StageController extends ChangeNotifier {
     Offset point, {
     bool Function(CatalogItem, Offset)? opaqueAt,
   }) {
-    for (final object in objects.reversed) {
+    for (var layer = objects.length; layer >= 0; layer--) {
+      if (layer == _backdropLayer && backdropContains(point)) return null;
+      if (layer == 0) break;
+      final object = objects[layer - 1];
       for (final part in object.parts.reversed) {
         final pixel = part.sourcePoint(point);
         if (pixel != null && (opaqueAt == null || opaqueAt(object.item, pixel)))

@@ -11,6 +11,7 @@ class StageToolbar extends StatefulWidget {
     required this.onClear,
     required this.onExpand,
     required this.onEdit,
+    this.onLayers,
     required this.recordingControl,
     required this.recordingStatus,
     this.onDiscard,
@@ -20,6 +21,7 @@ class StageToolbar extends StatefulWidget {
   final VoidCallback onClear;
   final VoidCallback onExpand;
   final VoidCallback onEdit;
+  final VoidCallback? onLayers;
   final Widget recordingControl;
   final String? recordingStatus;
   final VoidCallback? onDiscard;
@@ -92,6 +94,17 @@ class _StageToolbarState extends State<StageToolbar> {
             padding: const EdgeInsets.fromLTRB(12, 6, 12, 10),
             child: Column(
               children: [
+                if (widget.recordingStatus case final message?)
+                  Semantics(
+                    liveRegion: true,
+                    child: Padding(
+                      padding: const EdgeInsets.only(bottom: 6),
+                      child: Text(
+                        message,
+                        style: TextStyle(color: colors.onPrimary),
+                      ),
+                    ),
+                  ),
                 TapRegion(
                   onTapOutside: (_) => _close(),
                   child: CallbackShortcuts(
@@ -135,6 +148,12 @@ class _StageToolbarState extends State<StageToolbar> {
                                     child: Row(
                                       mainAxisSize: MainAxisSize.min,
                                       children: [
+                                        if (widget.onLayers != null &&
+                                            widget.controller.items.isNotEmpty)
+                                          _action(
+                                            labels.layers,
+                                            widget.onLayers!,
+                                          ),
                                         if (hasScenery)
                                           _action(
                                             labels.editScenery,
@@ -177,17 +196,6 @@ class _StageToolbarState extends State<StageToolbar> {
                     ),
                   ),
                 ),
-                if (widget.recordingStatus case final message?)
-                  Semantics(
-                    liveRegion: true,
-                    child: Padding(
-                      padding: const EdgeInsets.only(top: 6),
-                      child: Text(
-                        message,
-                        style: TextStyle(color: colors.onPrimary),
-                      ),
-                    ),
-                  ),
               ],
             ),
           ),

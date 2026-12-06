@@ -283,27 +283,29 @@ class _StagePainter extends CustomPainter {
           colors: [Color(0xfffff8dd), Color(0xffe6d5aa)],
         ).createShader(area),
     );
-    final backdrop = images[stage.backdrop]?.info?.image;
-    if (backdrop != null) {
-      final center = area.center;
-      canvas.save();
-      canvas.translate(center.dx, center.dy);
-      canvas.rotate(stage.backdropAngle);
-      canvas.scale(
-        stage.backdropMirrored ? -stage.backdropScale : stage.backdropScale,
-        stage.backdropScale,
-      );
-      canvas.translate(-center.dx, -center.dy);
-      paintImage(
-        canvas: canvas,
-        rect: area,
-        image: backdrop,
-        alignment: Alignment.topCenter,
-        fit: BoxFit.cover,
-      );
-      canvas.restore();
-    }
-    for (final object in stage.objects) {
+    for (final object in stage.layers) {
+      if (object == null) {
+        final backdrop = images[stage.backdrop]?.info?.image;
+        if (backdrop == null) continue;
+        final center = area.center;
+        canvas.save();
+        canvas.translate(center.dx, center.dy);
+        canvas.rotate(stage.backdropAngle);
+        canvas.scale(
+          stage.backdropMirrored ? -stage.backdropScale : stage.backdropScale,
+          stage.backdropScale,
+        );
+        canvas.translate(-center.dx, -center.dy);
+        paintImage(
+          canvas: canvas,
+          rect: area,
+          image: backdrop,
+          alignment: Alignment.topCenter,
+          fit: BoxFit.cover,
+        );
+        canvas.restore();
+        continue;
+      }
       final image = images[object.item]?.info?.image;
       if (image == null) continue;
       for (final part in object.parts) {

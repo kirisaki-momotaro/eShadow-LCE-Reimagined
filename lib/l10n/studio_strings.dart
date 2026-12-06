@@ -58,6 +58,13 @@ class StudioStrings {
     'Could not add the take to the video. Try again.',
     'Η προσθήκη της λήψης απέτυχε. Δοκίμασε ξανά.',
   );
+  String get layers => _text('Stage layers', 'Επίπεδα σκηνής');
+  String get layersHint => _text(
+    'Drag an item up to bring it forward.',
+    'Σύρε ένα στοιχείο προς τα πάνω για να έρθει μπροστά.',
+  );
+  String removeLayer(String name) =>
+      _text('Remove $name from stage', 'Αφαίρεση από τη σκηνή: $name');
   String get more => _text('More', 'Περισσότερα');
   String get editScenery => _text('Edit scenery', 'Επεξεργασία σκηνικών');
   String get stageHelp => _text('Stage help', 'Βοήθεια για τη σκηνή');

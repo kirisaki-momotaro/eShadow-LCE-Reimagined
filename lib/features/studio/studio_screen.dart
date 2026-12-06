@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:flutter/services.dart';
 import 'package:material_ui/material_ui.dart';
 
@@ -11,6 +13,7 @@ import '../recording/video_project.dart';
 import '../stage/presentation_window.dart';
 import '../stage/scenery_inspector.dart';
 import '../stage/stage_toolbar.dart';
+import '../stage/stage_layers.dart';
 import '../stage/stage_view.dart';
 import '../video_editor/video_editor_screen.dart';
 import 'studio_header.dart';
@@ -36,6 +39,7 @@ class _StudioScreenState extends State<StudioScreen> {
   var _createdFailed = false;
   var _presenting = false;
   var _recordingBusy = false;
+  Timer? _savedNotice;
   var _editingScenery = false;
   Future<VideoProject>? _project;
 
@@ -49,6 +53,7 @@ class _StudioScreenState extends State<StudioScreen> {
 
   @override
   void dispose() {
+    _savedNotice?.cancel();
     _recorder.removeListener(_recordingChanged);
     _recorder.dispose();
     _stageFocus.dispose();
@@ -162,8 +167,12 @@ class _StudioScreenState extends State<StudioScreen> {
         await project.append(take);
         await _recorder.discard();
         if (mounted && !_presenting) {
-          ScaffoldMessenger.of(context)
-              .showSnackBar(SnackBar(content: Text(labels.recordingSaved)));
+          _savedNotice?.cancel();
+          setState(() {
+            _savedNotice = Timer(const Duration(seconds: 2), () {
+              if (mounted) setState(() => _savedNotice = null);
+            });
+          });
         }
       }, labels.recordingSaveFailed);
 
@@ -217,7 +226,11 @@ class _StudioScreenState extends State<StudioScreen> {
       icon: const RecordingDot(recording: false),
       onPressed: busy
           ? null
-          : () => _recordingAction(_recorder.start, labels.recordingFailed),
+          : () => _recordingAction(() async {
+              _savedNotice?.cancel();
+              _savedNotice = null;
+              await _recorder.start();
+            }, labels.recordingFailed),
       label: Text(labels.startRecording),
     );
   }
@@ -457,13 +470,22 @@ class _StudioScreenState extends State<StudioScreen> {
                 onClear: () => _clearStage(labels),
                 onExpand: () => _setPresentation(true),
                 onEdit: _editScenery,
+                onLayers: () async {
+                  await showDialog<void>(
+                    context: context,
+                    builder: (_) => StageLayers(controller: _stage),
+                  );
+                  if (mounted) setState(() {});
+                },
                 recordingControl: _recordingControl(labels),
                 onDiscard: _recorder.hasUnsavedRecording && !_recordingBusy
                     ? () => _discardRecording(labels)
                     : null,
-                recordingStatus: _recorder.error == null
-                    ? null
-                    : labels.recordingFailed,
+                recordingStatus: _recorder.error != null
+                    ? labels.recordingFailed
+                    : _savedNotice != null && !_recorder.isRecording
+                    ? labels.recordingSaved
+                    : null,
               ),
             if ((_page == StudioPage.figures || _page == StudioPage.scenery) &&
                 selected.isNotEmpty)
