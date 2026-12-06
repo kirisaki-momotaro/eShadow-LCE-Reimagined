@@ -10,7 +10,6 @@ class StageToolbar extends StatefulWidget {
     required this.controller,
     required this.onClear,
     required this.onExpand,
-    required this.onEdit,
     this.onLayers,
     required this.recordingControl,
     required this.recordingStatus,
@@ -20,7 +19,6 @@ class StageToolbar extends StatefulWidget {
   final StageController controller;
   final VoidCallback onClear;
   final VoidCallback onExpand;
-  final VoidCallback onEdit;
   final VoidCallback? onLayers;
   final Widget recordingControl;
   final String? recordingStatus;
@@ -82,10 +80,6 @@ class _StageToolbarState extends State<StageToolbar> {
     return ListenableBuilder(
       listenable: widget.controller,
       builder: (context, child) {
-        final hasScenery = widget.controller.items.any(
-          (item) => !item.isFigure,
-        );
-
         final colors = Theme.of(context).colorScheme;
         return Container(
           width: double.infinity,
@@ -153,11 +147,6 @@ class _StageToolbarState extends State<StageToolbar> {
                                           _action(
                                             labels.layers,
                                             widget.onLayers!,
-                                          ),
-                                        if (hasScenery)
-                                          _action(
-                                            labels.editScenery,
-                                            widget.onEdit,
                                           ),
                                         _action(
                                           labels.stageHelp,

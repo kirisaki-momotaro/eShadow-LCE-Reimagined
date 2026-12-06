@@ -87,7 +87,6 @@ void main() {
                 controller: stage,
                 onClear: () {},
                 onExpand: () {},
-                onEdit: () {},
                 recordingControl: IconButton(
                   tooltip: recording
                       ? labels.stopRecording

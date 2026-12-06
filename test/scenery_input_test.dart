@@ -9,7 +9,7 @@ import 'package:flutter_test/flutter_test.dart';
 void main() {
   TestWidgetsFlutterBinding.ensureInitialized();
   test(
-    'context menu and pin protect a prop; wheel and pinch transform scenery',
+    'Right click selects a prop for editing; wheel and pinch transform scenery',
     () async {
       final catalog = await Catalog.load();
       final stage = StageController()
@@ -19,7 +19,6 @@ void main() {
       final part = stage.objects.single.parts.single;
       final center = Offset(part.body.position.x, part.body.position.y);
       bool opaque(CatalogItem item, Offset pixel) => true;
-      Offset? menu;
       input.down(
         stage,
         PointerDownEvent(
@@ -30,29 +29,13 @@ void main() {
         ),
         1,
         opaque,
-        contextMenu: true,
-        onMenu: (point) => menu = point,
       );
       input.up(stage, 1);
-      expect(menu, center);
+      expect(stage.selectedProp, stage.objects.single);
       expect(part.body.angle, 0);
       expect(part.mirrored, isFalse);
-      for (final pointer in [20, 21]) {
-        input.down(
-          stage,
-          PointerDownEvent(
-            pointer: pointer,
-            position: center,
-            kind: PointerDeviceKind.mouse,
-            buttons: kSecondaryMouseButton,
-          ),
-          1,
-          opaque,
-          onMenu: (_) => fail('A plain right click should not open a menu'),
-        );
-        input.up(stage, pointer);
-        expect(part.mirrored, pointer == 20);
-      }
+      expect(stage.flipSelected(), isTrue);
+      expect(part.mirrored, isTrue);
       stage.toggleSelectedSceneryPin();
       expect(stage.grab(2, center), isFalse);
       stage.scaleSelectedScenery(2);

@@ -1,5 +1,5 @@
 import 'package:eshadow/app.dart';
-import 'package:eshadow/features/stage/scenery_inspector.dart';
+import 'package:eshadow/features/stage/stage_inspector.dart';
 import 'package:eshadow/features/stage/stage_view.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter/widgets.dart';
@@ -74,36 +74,36 @@ void main() {
       await tester.pumpAndSettle();
     }
 
-    expect(find.byTooltip('Larger'), findsNothing);
-    await chooseMore('Edit scenery');
-
-    final inspector = find.byType(SceneryInspector);
+    final inspector = find.byType(StageInspector);
     final row = tester.getRect(inspector);
     expect(row.top, greaterThan(tester.getRect(navigation).bottom));
     expect(row.bottom, lessThan(tester.getRect(find.byType(StageView)).top));
     expect(tester.getCenter(find.byTooltip('Larger')).dy, row.center.dy);
-    expect(tester.getCenter(find.byTooltip('Done')).dy, row.center.dy);
+    expect(tester.getCenter(find.byTooltip('Deselect item')).dy, row.center.dy);
 
     final larger = find.byWidgetPredicate(
       (widget) => widget is IconButton && widget.tooltip == 'Larger',
     );
     expect(tester.widget<IconButton>(larger).onPressed, isNull);
-    await tester.tap(find.text('Select scenery'));
-    await tester.pumpAndSettle();
-    await tester.tap(
-      find.ancestor(
-        of: find.text('Karagiozis’s Hut'),
-        matching: find.byWidgetPredicate(
-          (widget) => widget is CheckedPopupMenuItem,
+    final canvas = find.byKey(const ValueKey('stage-canvas'));
+    final stageRect = tester.getRect(canvas);
+    Future<void> select(String name) async {
+      await tester.tap(find.byTooltip('Select an item'));
+      await tester.pumpAndSettle();
+      await tester.tap(
+        find.ancestor(
+          of: find.text(name),
+          matching: find.byWidgetPredicate(
+            (widget) => widget is CheckedPopupMenuItem,
+          ),
         ),
-      ),
-    );
-    await tester.pumpAndSettle();
+      );
+      await tester.pumpAndSettle();
+      expect(tester.getRect(canvas), stageRect);
+    }
+
+    await select('Karagiozis’s Hut');
     expect(stage.controller.selectedProp?.item.nameEn, 'Karagiozis’s Hut');
-    await tester.sendKeyEvent(LogicalKeyboardKey.escape);
-    await tester.pumpAndSettle();
-    expect(inspector, findsNothing);
-    await chooseMore('Edit scenery');
     await tester.tap(larger);
     await tester.tap(find.byTooltip('Turn right'));
     await tester.tap(find.byTooltip('Flip horizontally'));
@@ -118,11 +118,26 @@ void main() {
     expect(stage.controller.selectedSceneryPinned, isFalse);
     await tester.sendKeyEvent(LogicalKeyboardKey.escape);
     await tester.pumpAndSettle();
-    expect(larger, findsNothing);
+    expect(stage.controller.selectedItem, isNull);
+    expect(tester.getRect(canvas), stageRect);
 
     final figure = stage.controller.objects.singleWhere(
       (object) => object.item.isFigure,
     );
+    await select('Aretousa');
+    expect(stage.controller.selectedObject, same(figure));
+    expect(find.byTooltip('Turn right'), findsNothing);
+    await tester.tap(larger);
+    await tester.pumpAndSettle();
+    expect(figure.scale, greaterThan(1));
+    await tester.tap(find.byTooltip('Flip horizontally'));
+    await tester.pumpAndSettle();
+    expect(figure.parts.every((part) => part.mirrored), isTrue);
+    await tester.tap(find.byTooltip('Deselect item'));
+    await tester.pumpAndSettle();
+    expect(stage.controller.selectedItem, isNull);
+    expect(tester.getRect(canvas), stageRect);
+
     await tester.tap(find.text('Figures'));
     await tester.pumpAndSettle();
     final selectedFigure = find.ancestor(

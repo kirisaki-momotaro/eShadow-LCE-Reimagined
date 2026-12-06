@@ -6,8 +6,8 @@ import 'package:material_ui/material_ui.dart';
 import '../../l10n/studio_strings.dart';
 import 'stage_controller.dart';
 
-class SceneryInspector extends StatelessWidget {
-  const SceneryInspector({
+class StageInspector extends StatelessWidget {
+  const StageInspector({
     super.key,
     required this.controller,
     required this.onClose,
@@ -41,11 +41,18 @@ class SceneryInspector extends StatelessWidget {
                   listenable: controller,
                   builder: (context, child) {
                     final backdrop = controller.backdrop;
-                    final active = controller.backdropSelected
-                        ? backdrop
-                        : controller.selectedProp?.item;
+                    final active = controller.selectedItem;
+                    final scenery = controller.hasSelectedScenery;
                     final pinned = controller.selectedSceneryPinned;
                     final editable = active != null && !pinned;
+                    void resize(double factor) {
+                      if (scenery) {
+                        controller.scaleSelectedScenery(factor);
+                      } else if (controller.selectedObject case final figure?) {
+                        controller.scaleFigure(figure, factor);
+                      }
+                    }
+
                     return LayoutBuilder(
                       builder: (context, constraints) => Row(
                         children: [
@@ -55,8 +62,11 @@ class SceneryInspector extends StatelessWidget {
                               250.0,
                             ),
                             child: PopupMenuButton<VoidCallback>(
-                              tooltip: labels.selectScenery,
+                              tooltip: labels.selectStageItem,
                               position: PopupMenuPosition.under,
+                              enabled:
+                                  backdrop != null ||
+                                  controller.objects.isNotEmpty,
                               onSelected: (select) {
                                 select();
                                 onSelectionChanged?.call();
@@ -68,13 +78,14 @@ class SceneryInspector extends StatelessWidget {
                                     checked: controller.backdropSelected,
                                     child: Text(backdrop.nameFor(locale)),
                                   ),
-                                for (final prop in controller.objects)
-                                  if (!prop.item.isFigure)
-                                    CheckedPopupMenuItem(
-                                      value: () => controller.selectProp(prop),
-                                      checked: controller.selectedProp == prop,
-                                      child: Text(prop.item.nameFor(locale)),
-                                    ),
+                                for (final object in controller.objects)
+                                  CheckedPopupMenuItem(
+                                    value: () =>
+                                        controller.selectObject(object),
+                                    checked:
+                                        controller.selectedObject == object,
+                                    child: Text(object.item.nameFor(locale)),
+                                  ),
                               ],
                               child: Padding(
                                 padding: const EdgeInsets.symmetric(
@@ -86,7 +97,7 @@ class SceneryInspector extends StatelessWidget {
                                     Expanded(
                                       child: Text(
                                         active?.nameFor(locale) ??
-                                            labels.selectScenery,
+                                            labels.selectStageItem,
                                         maxLines: 1,
                                         overflow: TextOverflow.ellipsis,
                                       ),
@@ -98,15 +109,16 @@ class SceneryInspector extends StatelessWidget {
                               ),
                             ),
                           ),
-                          IconButton(
-                            onPressed: active == null
-                                ? null
-                                : controller.toggleSelectedSceneryPin,
-                            tooltip: pinned ? labels.unpin : labels.pin,
-                            icon: Icon(
-                              pinned ? Icons.push_pin : Icons.push_pin_outlined,
+                          if (scenery)
+                            IconButton(
+                              onPressed: controller.toggleSelectedSceneryPin,
+                              tooltip: pinned ? labels.unpin : labels.pin,
+                              icon: Icon(
+                                pinned
+                                    ? Icons.push_pin
+                                    : Icons.push_pin_outlined,
+                              ),
                             ),
-                          ),
                           const VerticalDivider(
                             width: 12,
                             indent: 12,
@@ -126,43 +138,43 @@ class SceneryInspector extends StatelessWidget {
                                   children: [
                                     IconButton(
                                       onPressed: editable
-                                          ? () => controller
-                                                .scaleSelectedScenery(1 / 1.15)
+                                          ? () => resize(1 / 1.15)
                                           : null,
                                       tooltip: labels.smaller,
                                       icon: const Icon(Icons.remove),
                                     ),
                                     IconButton(
                                       onPressed: editable
-                                          ? () => controller
-                                                .scaleSelectedScenery(1.15)
+                                          ? () => resize(1.15)
                                           : null,
                                       tooltip: labels.larger,
                                       icon: const Icon(Icons.add),
                                     ),
+                                    if (scenery)
+                                      IconButton(
+                                        onPressed: editable
+                                            ? () => controller
+                                                  .rotateSelectedScenery(
+                                                    -math.pi / 12,
+                                                  )
+                                            : null,
+                                        tooltip: labels.turnLeft,
+                                        icon: const Icon(Icons.rotate_left),
+                                      ),
+                                    if (scenery)
+                                      IconButton(
+                                        onPressed: editable
+                                            ? () => controller
+                                                  .rotateSelectedScenery(
+                                                    math.pi / 12,
+                                                  )
+                                            : null,
+                                        tooltip: labels.turnRight,
+                                        icon: const Icon(Icons.rotate_right),
+                                      ),
                                     IconButton(
                                       onPressed: editable
-                                          ? () => controller
-                                                .rotateSelectedScenery(
-                                                  -math.pi / 12,
-                                                )
-                                          : null,
-                                      tooltip: labels.turnLeft,
-                                      icon: const Icon(Icons.rotate_left),
-                                    ),
-                                    IconButton(
-                                      onPressed: editable
-                                          ? () => controller
-                                                .rotateSelectedScenery(
-                                                  math.pi / 12,
-                                                )
-                                          : null,
-                                      tooltip: labels.turnRight,
-                                      icon: const Icon(Icons.rotate_right),
-                                    ),
-                                    IconButton(
-                                      onPressed: editable
-                                          ? controller.flipSelectedScenery
+                                          ? controller.flipSelected
                                           : null,
                                       tooltip: labels.flipHorizontally,
                                       icon: const Icon(Icons.flip),
@@ -173,8 +185,8 @@ class SceneryInspector extends StatelessWidget {
                             ),
                           ),
                           IconButton(
-                            onPressed: onClose,
-                            tooltip: labels.done,
+                            onPressed: active == null ? null : onClose,
+                            tooltip: labels.deselectStageItem,
                             icon: const Icon(Icons.close),
                           ),
                         ],

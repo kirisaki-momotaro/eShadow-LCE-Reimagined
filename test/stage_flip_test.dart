@@ -91,20 +91,20 @@ void main() {
       bool rightHalf(CatalogItem _, Offset point) =>
           point.dx > part.source.center.dx;
       expect(stage.hitTest(right, opaqueAt: rightHalf)?.$1, object);
-      stage.selectProp(object);
-      expect(stage.flipSelectedScenery(), isTrue);
+      stage.selectObject(object);
+      expect(stage.flipSelected(), isTrue);
       expect(stage.hitTest(left, opaqueAt: rightHalf)?.$1, object);
       expect(stage.hitTest(right, opaqueAt: rightHalf), isNull);
       stage.toggleSelectedSceneryPin();
-      expect(stage.flipSelectedScenery(), isFalse);
+      expect(stage.flipSelected(), isFalse);
       expect(stage.flipAt(const Offset(15, 1)), isTrue);
       expect(stage.backdropMirrored, isTrue);
       stage.selectBackdrop();
       stage.rotateSelectedScenery(.5);
-      expect(stage.flipSelectedScenery(), isTrue);
+      expect(stage.flipSelected(), isTrue);
       expect(stage.backdropAngle, -.5);
       stage.toggleSelectedSceneryPin();
-      expect(stage.flipSelectedScenery(), isFalse);
+      expect(stage.flipSelected(), isFalse);
       stage.setBackdrop(bg);
       expect(stage.backdropMirrored, isFalse);
     },

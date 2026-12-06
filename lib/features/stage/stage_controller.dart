@@ -85,11 +85,15 @@ class StageController extends ChangeNotifier {
   final objects = <StageObject>[];
   CatalogItem? backdrop;
 
-  StageObject? selectedProp;
+  StageObject? selectedObject;
   bool backdropSelected = false;
   double backdropScale = 1;
   double backdropAngle = 0;
   bool backdropMirrored = false;
+  CatalogItem? get selectedItem =>
+      backdropSelected ? backdrop : selectedObject?.item;
+  StageObject? get selectedProp =>
+      selectedObject?.item.isFigure == false ? selectedObject : null;
   bool get hasSelectedScenery => selectedProp != null || backdropSelected;
 
   bool _backdropPinned = false;
@@ -114,9 +118,9 @@ class StageController extends ChangeNotifier {
     notifyListeners();
   }
 
-  void deselectScenery() {
-    if (!hasSelectedScenery) return;
-    selectedProp = null;
+  void clearSelection() {
+    if (selectedItem == null) return;
+    selectedObject = null;
     backdropSelected = false;
     notifyListeners();
   }
@@ -135,17 +139,17 @@ class StageController extends ChangeNotifier {
     return (Offset.zero & stageSize).contains(local);
   }
 
-  void selectProp(StageObject prop) {
-    if (prop.item.isFigure || selectedProp == prop) return;
-    selectedProp = prop;
+  void selectObject(StageObject object) {
+    if (selectedObject == object) return;
+    selectedObject = object;
     backdropSelected = false;
     notifyListeners();
   }
 
   void selectBackdrop() {
     final select = backdrop != null;
-    if (selectedProp == null && backdropSelected == select) return;
-    selectedProp = null;
+    if (selectedObject == null && backdropSelected == select) return;
+    selectedObject = null;
     backdropSelected = select;
     notifyListeners();
   }
@@ -183,9 +187,9 @@ class StageController extends ChangeNotifier {
     return backdropContains(point) && _flipBackdrop();
   }
 
-  bool flipSelectedScenery() {
-    final prop = selectedProp;
-    if (prop != null) return _flipObject(prop);
+  bool flipSelected() {
+    final object = selectedObject;
+    if (object != null) return _flipObject(object);
     return backdropSelected && _flipBackdrop();
   }
 
@@ -315,7 +319,7 @@ class StageController extends ChangeNotifier {
               .toList()) {
         release(pointer);
       }
-      if (selectedProp == object) selectedProp = null;
+      if (selectedObject == object) selectedObject = null;
       _removeSupport(object);
       if (objects.indexOf(object) < _backdropLayer) _backdropLayer--;
       objects.remove(object);
@@ -613,7 +617,7 @@ class StageController extends ChangeNotifier {
       }
     }
     objects.clear();
-    selectedProp = null;
+    selectedObject = null;
     setBackdrop(null);
   }
 

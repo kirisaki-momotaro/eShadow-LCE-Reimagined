@@ -2,7 +2,6 @@ import 'dart:math' as math;
 import 'dart:typed_data';
 import 'dart:ui' as ui;
 
-import 'package:flutter/services.dart' show HardwareKeyboard;
 import 'package:flutter/widgets.dart';
 
 import '../library/catalog.dart';
@@ -13,15 +12,7 @@ import 'stage_input.dart';
 export 'stage_controller.dart' show StageController;
 
 class StageView extends StatefulWidget {
-  const StageView({
-    super.key,
-    required this.controller,
-    this.recorder,
-    this.onSceneryMenu,
-    this.onSceneryFocusChanged,
-  });
-  final ValueChanged<Offset>? onSceneryMenu;
-  final ValueChanged<bool>? onSceneryFocusChanged;
+  const StageView({super.key, required this.controller, this.recorder});
   final StageRecorder? recorder;
   final StageController controller;
 
@@ -163,15 +154,8 @@ class _StageViewState extends State<StageView>
           return Listener(
             key: const ValueKey('stage-canvas'),
             behavior: HitTestBehavior.opaque,
-            onPointerDown: (e) => _input.down(
-              widget.controller,
-              e,
-              scale,
-              _opaqueAt,
-              contextMenu: HardwareKeyboard.instance.isShiftPressed,
-              onMenu: widget.onSceneryMenu,
-              onFocus: widget.onSceneryFocusChanged,
-            ),
+            onPointerDown: (e) =>
+                _input.down(widget.controller, e, scale, _opaqueAt),
             onPointerMove: (e) =>
                 _input.move(widget.controller, e, scale, _opaqueAt),
             onPointerUp: (e) =>

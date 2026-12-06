@@ -11,14 +11,12 @@ import '../recording/recording_dot.dart';
 import '../recording/stage_recorder.dart';
 import '../recording/video_project.dart';
 import '../stage/presentation_window.dart';
-import '../stage/scenery_inspector.dart';
+import '../stage/stage_inspector.dart';
 import '../stage/stage_toolbar.dart';
 import '../stage/stage_layers.dart';
 import '../stage/stage_view.dart';
 import '../video_editor/video_editor_screen.dart';
 import 'studio_header.dart';
-
-enum _SceneryAction { pin, edit }
 
 class StudioScreen extends StatefulWidget {
   const StudioScreen({super.key, required this.onLanguageChanged});
@@ -40,7 +38,6 @@ class _StudioScreenState extends State<StudioScreen> {
   var _presenting = false;
   var _recordingBusy = false;
   Timer? _savedNotice;
-  var _editingScenery = false;
   Future<VideoProject>? _project;
 
   @override
@@ -122,12 +119,7 @@ class _StudioScreenState extends State<StudioScreen> {
         ],
       ),
     );
-    if (confirmed == true && mounted) {
-      setState(() {
-        _editingScenery = false;
-        _stage.clear();
-      });
-    }
+    if (confirmed == true && mounted) setState(_stage.clear);
   }
 
   void _recordingChanged() => setState(() {});
@@ -237,10 +229,7 @@ class _StudioScreenState extends State<StudioScreen> {
 
   Future<void> _setPresentation(bool enabled) async {
     if (_presenting == enabled) return;
-    setState(() {
-      _presenting = enabled;
-      _editingScenery = false;
-    });
+    setState(() => _presenting = enabled);
     if (enabled) _stageFocus.requestFocus();
     try {
       await setPresentationFullscreen(enabled);
@@ -249,51 +238,7 @@ class _StudioScreenState extends State<StudioScreen> {
     }
   }
 
-  void _editScenery() {
-    setState(() => _editingScenery = true);
-    _stageFocus.requestFocus();
-  }
-
-  void _closeScenery() {
-    if (_editingScenery) setState(() => _editingScenery = false);
-  }
-
-  Future<void> _sceneryMenu(Offset global) async {
-    if (_presenting || !_stage.hasSelectedScenery) return;
-    final labels = StudioStrings(Localizations.localeOf(context));
-    final overlay =
-        Overlay.of(context).context.findRenderObject()! as RenderBox;
-    final position = overlay.globalToLocal(global);
-    final action = await showMenu<_SceneryAction>(
-      context: context,
-      position: RelativeRect.fromSize(position & Size.zero, overlay.size),
-      items: [
-        PopupMenuItem(
-          value: _SceneryAction.pin,
-          child: Text(_stage.selectedSceneryPinned ? labels.unpin : labels.pin),
-        ),
-        PopupMenuItem(
-          value: _SceneryAction.edit,
-          child: Text(labels.editScenery),
-        ),
-      ],
-    );
-    if (!mounted || !_stage.hasSelectedScenery || _page != StudioPage.stage)
-      return;
-    switch (action) {
-      case _SceneryAction.pin:
-        _stage.toggleSelectedSceneryPin();
-      case _SceneryAction.edit:
-        _editScenery();
-      case null:
-        break;
-    }
-  }
-
-  void _openPage(StudioPage page) => setState(() {
-    _page = page;
-    _editingScenery = false;
-  });
+  void _openPage(StudioPage page) => setState(() => _page = page);
 
   Widget _videoEditor(StudioStrings labels) => FutureBuilder(
     future: _openProject(),
@@ -335,15 +280,15 @@ class _StudioScreenState extends State<StudioScreen> {
                 onPageChanged: _openPage,
                 onLanguageChanged: widget.onLanguageChanged,
               ),
-            if (_page == StudioPage.stage && !_presenting && _editingScenery)
+            if (_page == StudioPage.stage && !_presenting)
               CallbackShortcuts(
                 bindings: {
                   const SingleActivator(LogicalKeyboardKey.escape):
-                      _closeScenery,
+                      _stage.clearSelection,
                 },
-                child: SceneryInspector(
+                child: StageInspector(
                   controller: _stage,
-                  onClose: _closeScenery,
+                  onClose: _stage.clearSelection,
                   onSelectionChanged: _stageFocus.requestFocus,
                 ),
               ),
@@ -357,65 +302,68 @@ class _StudioScreenState extends State<StudioScreen> {
                             LogicalKeyboardKey.escape,
                           ): () =>
                               _setPresentation(false)
-                        else if (_editingScenery)
+                        else
                           const SingleActivator(LogicalKeyboardKey.escape):
-                              _closeScenery,
+                              _stage.clearSelection,
                       },
                       child: Focus(
                         focusNode: _stageFocus,
-                        child: ColoredBox(
-                          color: colors.primary,
-                          child: Stack(
-                            fit: StackFit.expand,
-                            children: [
-                              if (_editingScenery)
+                        autofocus: true,
+                        child: Listener(
+                          onPointerDown: (_) => _stageFocus.requestFocus(),
+                          child: ColoredBox(
+                            color: colors.primary,
+                            child: Stack(
+                              fit: StackFit.expand,
+                              children: [
                                 GestureDetector(
                                   behavior: HitTestBehavior.opaque,
-                                  onTap: _closeScenery,
+                                  onTap: _stage.clearSelection,
                                 ),
-                              Padding(
-                                key: const ValueKey('stage-artwork'),
-                                padding: _presenting
-                                    ? EdgeInsets.zero
-                                    : const EdgeInsets.fromLTRB(16, 12, 16, 4),
-                                child: StageView(
-                                  controller: _stage,
-                                  recorder: _recorder,
-                                  onSceneryMenu: _presenting
-                                      ? null
-                                      : _sceneryMenu,
-                                  onSceneryFocusChanged: (sceneryHit) {
-                                    if (!sceneryHit) _closeScenery();
-                                  },
-                                ),
-                              ),
-                              if (_presenting)
-                                Positioned(
-                                  top: 12,
-                                  left: 12,
-                                  right: 12,
-                                  child: Wrap(
-                                    alignment: WrapAlignment.end,
-                                    spacing: 8,
-                                    runSpacing: 8,
-                                    children: [
-                                      if (_recorder.isRecording)
-                                        _PresentationButton(
-                                          onPressed: _recordingBusy
-                                              ? null
-                                              : () => _appendRecording(labels),
-                                          label: labels.stopRecording,
-                                          recording: true,
+                                Padding(
+                                  key: const ValueKey('stage-artwork'),
+                                  padding: _presenting
+                                      ? EdgeInsets.zero
+                                      : const EdgeInsets.fromLTRB(
+                                          16,
+                                          12,
+                                          16,
+                                          4,
                                         ),
-                                      _PresentationButton(
-                                        onPressed: () =>
-                                            _setPresentation(false),
-                                        label: labels.exitFullScreen,
-                                      ),
-                                    ],
+                                  child: StageView(
+                                    controller: _stage,
+                                    recorder: _recorder,
                                   ),
                                 ),
-                            ],
+                                if (_presenting)
+                                  Positioned(
+                                    top: 12,
+                                    left: 12,
+                                    right: 12,
+                                    child: Wrap(
+                                      alignment: WrapAlignment.end,
+                                      spacing: 8,
+                                      runSpacing: 8,
+                                      children: [
+                                        if (_recorder.isRecording)
+                                          _PresentationButton(
+                                            onPressed: _recordingBusy
+                                                ? null
+                                                : () =>
+                                                      _appendRecording(labels),
+                                            label: labels.stopRecording,
+                                            recording: true,
+                                          ),
+                                        _PresentationButton(
+                                          onPressed: () =>
+                                              _setPresentation(false),
+                                          label: labels.exitFullScreen,
+                                        ),
+                                      ],
+                                    ),
+                                  ),
+                              ],
+                            ),
                           ),
                         ),
                       ),
@@ -469,7 +417,6 @@ class _StudioScreenState extends State<StudioScreen> {
                 controller: _stage,
                 onClear: () => _clearStage(labels),
                 onExpand: () => _setPresentation(true),
-                onEdit: _editScenery,
                 onLayers: () async {
                   await showDialog<void>(
                     context: context,
