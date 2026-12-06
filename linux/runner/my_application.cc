@@ -2,6 +2,10 @@
 
 #include <flutter_linux/flutter_linux.h>
 
+#ifdef GDK_WINDOWING_X11
+#include <gdk/gdkx.h>
+#endif
+
 #include "flutter/generated_plugin_registrant.h"
 
 struct _MyApplication {
@@ -61,6 +65,15 @@ static void my_application_activate(GApplication* application) {
   gtk_window_set_title(window, "eShadow");
 
   g_autoptr(FlDartProject) project = fl_dart_project_new();
+#ifdef GDK_WINDOWING_X11
+  if (GDK_IS_X11_DISPLAY(gtk_widget_get_display(GTK_WIDGET(window)))) {
+    // X11 presents through GTK on the platform thread. Let puppet animation
+    // run independently of that full-window copy and use Skia for this path.
+    fl_dart_project_set_ui_thread_policy(
+        project, FL_UI_THREAD_POLICY_RUN_ON_SEPARATE_THREAD);
+    fl_dart_project_set_enable_impeller(project, FALSE);
+  }
+#endif
   g_autofree gchar* icon_path = g_build_filename(
       fl_dart_project_get_assets_path(project), "assets", "brand", "eshadow.png",
       nullptr);
