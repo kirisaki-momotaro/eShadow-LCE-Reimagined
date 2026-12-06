@@ -28,7 +28,7 @@ class StageInspector extends StatelessWidget {
     return Material(
       color: frame,
       child: SizedBox(
-        height: 52,
+        height: 64,
         width: double.infinity,
         child: Center(
           child: ListenableBuilder(
