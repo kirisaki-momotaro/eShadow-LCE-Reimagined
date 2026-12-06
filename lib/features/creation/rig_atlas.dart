@@ -62,7 +62,7 @@ Future<(Uint8List, Map<String, dynamic>)> renderRigAtlas(
         rounded(piece.bounds.topLeft + piece.translation);
   }
 
-  for (var i = 0; i < draft.pieces.length; i++) {
+  for (final i in draft.backToFront) {
     final part = draft.pieces[i], rect = rects[i];
     final mask = img.Image(
       width: rect.width.toInt(),

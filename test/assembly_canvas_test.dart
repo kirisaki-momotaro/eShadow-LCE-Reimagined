@@ -2,6 +2,7 @@ import 'package:eshadow/features/creation/assembly_canvas.dart';
 import 'package:eshadow/features/creation/rig_atlas.dart';
 import 'package:eshadow/features/creation/rig_draft.dart';
 import 'package:eshadow/features/library/catalog.dart';
+import 'package:flutter/gestures.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:image/image.dart' as img;
 import 'package:material_ui/material_ui.dart';
@@ -63,6 +64,79 @@ void main() {
             .distance,
         lessThan(.001),
       );
+    },
+  );
+
+  testWidgets(
+    'Drag raises one joined piece; mouse and touch send it behind without changing the hinge',
+    (tester) async {
+      final draft = twoPieces();
+      draft.movePiece(1, const Offset(-45, 0));
+      expect(draft.joinAt(const Offset(28, 48)), isTrue);
+      final joint = draft.joints.single;
+      final anchors = (joint.parentAnchor, joint.childAnchor);
+      await tester.pumpWidget(
+        MaterialApp(
+          home: Center(
+            child: SizedBox.square(
+              dimension: 400,
+              child: AssemblyCanvas(
+                draft: draft,
+                image: null,
+                semanticLabel: 'Assembly',
+                onChanged: () {},
+              ),
+            ),
+          ),
+        ),
+      );
+      final origin =
+          tester.getTopLeft(find.byType(AssemblyCanvas)) + const Offset(20, 20);
+      Offset point(double x, double y) => origin + Offset(x, y) * 3.6;
+      Future<void> raise() async {
+        await tester.dragFrom(point(14, 32), const Offset(7, 0));
+        expect(draft.backToFront.toList(), [1, 0]);
+        expect(draft.piecesAt(const Offset(29, 40)).first, 0);
+      }
+
+      await raise();
+      final mouse = await tester.startGesture(
+        point(29, 40),
+        kind: PointerDeviceKind.mouse,
+        buttons: kSecondaryMouseButton,
+      );
+      await mouse.up();
+      await tester.pumpAndSettle();
+      await tester.tap(find.text('Send to back'));
+      await tester.pumpAndSettle();
+      expect(draft.backToFront.toList(), [0, 1]);
+      await raise();
+      await tester.longPressAt(point(17, 35));
+      await tester.pumpAndSettle();
+      await tester.tap(find.text('Send to back'));
+      await tester.pumpAndSettle();
+      expect(draft.backToFront.toList(), [0, 1]);
+      expect(draft.joints.single, same(joint));
+      expect((joint.parentAnchor, joint.childAnchor), anchors);
+      draft.bringToFront(0);
+      final (_, json) = buildRigAtlas(
+        img.encodePng(img.Image(width: 100, height: 100)),
+        draft,
+      );
+      final item = CatalogItem.fromLocalDefinition(
+        id: 'test',
+        imagePath: 'test.png',
+        definition: {...json, 'figureName': 'Test'},
+      );
+      expect(item.parts.map((p) => p.name), ['Arm', 'Body']);
+      expect(item.parts.singleWhere((p) => p.isControlled).name, 'Body');
+      final j = item.joints.single;
+      final parent = item.parts.singleWhere((p) => p.name == j.part1);
+      final child = item.parts.singleWhere((p) => p.name == j.part2);
+      expect(parent.position + j.anchor1, child.position + j.anchor2);
+      draft.removePiece(0);
+      expect(draft.backToFront.toList(), [0]);
+      expect(draft.pieces.single.name, 'Arm');
     },
   );
 

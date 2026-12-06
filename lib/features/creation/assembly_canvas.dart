@@ -3,7 +3,10 @@ import 'dart:math' as math;
 import 'dart:typed_data';
 import 'dart:ui' as ui;
 
+import 'package:flutter/gestures.dart';
 import 'package:material_ui/material_ui.dart';
+
+import '../../l10n/rig_strings.dart';
 
 import 'rig_draft.dart';
 
@@ -74,6 +77,29 @@ class _AssemblyCanvasState extends State<AssemblyCanvas> {
     if (mounted && image == widget.image) _pixels = bytes;
   }
 
+  Future<void> _layerMenu(int index, Offset global) async {
+    final draft = widget.draft;
+    final piece = draft.pieces[index];
+    final overlay =
+        Overlay.of(context).context.findRenderObject()! as RenderBox;
+    final anchor = overlay.globalToLocal(global);
+    final sendBack = await showMenu<bool>(
+      context: context,
+      position: RelativeRect.fromSize(anchor & Size.zero, overlay.size),
+      items: [
+        PopupMenuItem(
+          value: true,
+          child: Text(RigStrings(Localizations.localeOf(context)).sendToBack),
+        ),
+      ],
+    );
+    if (!mounted || sendBack != true || widget.draft != draft) return;
+    final currentIndex = draft.pieces.indexOf(piece);
+    if (currentIndex < 0) return;
+    setState(() => draft.sendToBack(currentIndex));
+    widget.onChanged();
+  }
+
   bool _opaque(Offset source) {
     final image = widget.image;
     if (_pixels == null || image == null) return true;
@@ -102,7 +128,16 @@ class _AssemblyCanvasState extends State<AssemblyCanvas> {
         child: Listener(
           behavior: HitTestBehavior.opaque,
           onPointerDown: (event) {
-            if (_pointer != null || event.buttons != 1) return;
+            if (_pointer != null) return;
+            final hits = draft.piecesAt(
+              project(event.localPosition),
+              isOpaque: _opaque,
+            );
+            if (event.buttons == kSecondaryMouseButton) {
+              if (hits.isNotEmpty) _layerMenu(hits.first, event.position);
+              return;
+            }
+            if (event.buttons != kPrimaryButton) return;
             _pointer = event.pointer;
             _down = _last = event.localPosition;
             _dragged = false;
@@ -114,9 +149,13 @@ class _AssemblyCanvasState extends State<AssemblyCanvas> {
                 _longPressed = true;
                 setState(() {});
                 widget.onChanged();
+              } else if (hits.isNotEmpty &&
+                  draft.jointAt(point, 11 / scale) == null) {
+                _longPressed = true;
+                _pointer = _held = null;
+                _layerMenu(hits.first, event.position);
               }
             });
-            final hits = draft.piecesAt(project(_down), isOpaque: _opaque);
             setState(() => _held = hits.firstOrNull);
           },
           onPointerMove: (event) {
@@ -124,6 +163,7 @@ class _AssemblyCanvasState extends State<AssemblyCanvas> {
             if (event.pointer != _pointer || _longPressed) return;
             if (!_dragged && (event.localPosition - _down).distance < 5) return;
             _hold?.cancel();
+            if (!_dragged && held != null) draft.bringToFront(held);
             _dragged = true;
             if (held == null) return;
             final bounds = draft.componentBounds(held);
@@ -209,7 +249,7 @@ class _AssemblyPainter extends CustomPainter {
     canvas.scale(scale);
     final photo = image;
     final paint = Paint()..filterQuality = FilterQuality.medium;
-    for (var i = 0; i < draft.pieces.length; i++) {
+    for (final i in draft.backToFront) {
       final piece = draft.pieces[i];
       canvas.save();
       canvas.translate(piece.translation.dx, piece.translation.dy);

@@ -21,6 +21,9 @@ class RigDraft {
   RigDraft(this.width, this.height);
   final int width, height;
   final pieces = <RigPiece>[];
+  // Cut order identifies joints and the controlled part; depth changes independently.
+  final _layers = <int>[];
+  Iterable<int> get backToFront => _layers;
   final joints = <RigJoint>[];
   bool get connected => pieces.isNotEmpty && joints.length == pieces.length - 1;
 
@@ -45,6 +48,7 @@ class RigDraft {
       twiceArea += a.dx * b.dy - b.dx * a.dy;
     }
     if (twiceArea.abs() < 2) return false;
+    _layers.add(pieces.length);
     pieces.add(
       RigPiece(
         name.trim(),
@@ -78,11 +82,21 @@ class RigDraft {
   }
 
   List<int> piecesAt(Offset position, {bool Function(Offset)? isOpaque}) => [
-    for (var i = pieces.length - 1; i >= 0; i--)
+    for (final i in _layers.reversed)
       if (pieces[i].contains(position - pieces[i].translation) &&
           (isOpaque?.call(position - pieces[i].translation) ?? true))
         i,
   ];
+
+  void bringToFront(int index) {
+    _layers.remove(index);
+    _layers.add(index);
+  }
+
+  void sendToBack(int index) {
+    _layers.remove(index);
+    _layers.insert(0, index);
+  }
 
   bool joinAt(Offset position, {bool Function(Offset)? isOpaque}) {
     final hits = piecesAt(position, isOpaque: isOpaque);
@@ -139,6 +153,10 @@ class RigDraft {
 
   void removePiece(int index) {
     pieces.removeAt(index);
+    _layers.remove(index);
+    for (var i = 0; i < _layers.length; i++) {
+      if (_layers[i] > index) _layers[i]--;
+    }
     joints.removeWhere((j) => j.parent == index || j.child == index);
     for (final j in joints) {
       if (j.parent > index) j.parent--;

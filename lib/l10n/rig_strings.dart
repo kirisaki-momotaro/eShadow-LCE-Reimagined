@@ -18,6 +18,7 @@ class RigStrings {
   );
   String piece(int index) => _text('Piece $index', 'Κομμάτι $index');
   String removePiece(String name) => _text('Remove $name', 'Αφαίρεση «$name»');
+  String get sendToBack => _text('Send to back', 'Μεταφορά στο πίσω επίπεδο');
   String get assemblyHint => _text(
     'Drag pieces into place. Tap where two pieces overlap to add a joint.',
     'Σύρε τα κομμάτια στη θέση τους. Πάτησε εκεί όπου επικαλύπτονται δύο κομμάτια για να τα ενώσεις.',
