@@ -1,5 +1,6 @@
 import 'package:material_ui/material_ui.dart';
 
+import '../../desktop_assets.dart';
 import '../../l10n/cutout_strings.dart';
 
 class PhotoDropCard extends StatelessWidget {
@@ -48,10 +49,13 @@ class PhotoDropCard extends StatelessWidget {
                   ),
                 ],
               ),
-              child: Image.asset(
-                figure
-                    ? 'assets/catalog/Figures/ShadowTheater/Karagkiozis_Thumb.png'
-                    : 'assets/catalog/Sceneries/ShadowTheater/KalyvaKaragkiozi.png',
+              child: Image(
+                image: ExactAssetImage(
+                  figure
+                      ? 'assets/catalog/Figures/ShadowTheater/Karagkiozis_Thumb.png'
+                      : 'assets/catalog/Sceneries/ShadowTheater/KalyvaKaragkiozi.png',
+                  bundle: desktopAssets,
+                ),
               ),
             ),
           ),

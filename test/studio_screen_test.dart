@@ -14,6 +14,8 @@ void main() {
     addTearDown(() => tester.binding.setSurfaceSize(null));
     await tester.pumpWidget(const EShadowApp());
     await tester.pumpAndSettle();
+    final navigation = find.byKey(const ValueKey('studio-navigation'));
+    expect(tester.getCenter(navigation).dx, 640);
 
     await tester.tap(find.text('Aretousa'));
     await tester.pumpAndSettle();
@@ -21,6 +23,8 @@ void main() {
     expect(find.text('Create a figure'), findsOneWidget);
 
     await tester.binding.setSurfaceSize(const Size(700, 900));
+    await tester.pumpAndSettle();
+    expect(tester.getCenter(navigation).dx, 350);
     await tester.tap(find.text('Scenery'));
     await tester.pumpAndSettle();
     expect(find.text('Create scenery'), findsOneWidget);
@@ -57,8 +61,13 @@ void main() {
     expect(presentationCalls, [true, false]);
 
     Future<void> chooseMore(String title) async {
-      await tester.tap(find.byTooltip('More'));
+      final more = find.byTooltip('More');
+      await tester.tap(more);
       await tester.pumpAndSettle();
+      expect(
+        tester.getBottomLeft(find.text(title)).dy,
+        lessThan(tester.getTopLeft(more).dy),
+      );
       await tester.tap(
         find.ancestor(
           of: find.text(title),

@@ -1,5 +1,6 @@
 import 'package:material_ui/material_ui.dart';
 
+import '../../desktop_assets.dart';
 import '../../l10n/studio_strings.dart';
 
 enum StudioPage { figures, scenery, stage, videoEditor }
@@ -26,6 +27,8 @@ class StudioHeader extends StatelessWidget {
   Widget build(BuildContext context) {
     final colors = Theme.of(context).colorScheme;
     final navigation = Wrap(
+      key: const ValueKey('studio-navigation'),
+      alignment: WrapAlignment.center,
       spacing: 5,
       runSpacing: 4,
       children: [
@@ -77,17 +80,20 @@ class StudioHeader extends StatelessWidget {
         ),
       ),
     );
-    const brand = Row(
+    final brand = Row(
       mainAxisSize: MainAxisSize.min,
       children: [
         Image(
-          image: AssetImage('assets/brand/eshadow.png'),
-          width: 42,
-          height: 42,
+          image: ExactAssetImage(
+            'assets/brand/eshadow.png',
+            bundle: desktopAssets,
+          ),
+          width: 44,
+          height: 44,
           excludeFromSemantics: true,
         ),
-        SizedBox(width: 8),
-        Text(
+        const SizedBox(width: 8),
+        const Text(
           'eShadow',
           style: TextStyle(
             color: _paper,
@@ -108,9 +114,9 @@ class StudioHeader extends StatelessWidget {
       child: LayoutBuilder(
         builder: (context, constraints) {
           if (constraints.maxWidth <
-              MediaQuery.textScalerOf(context).scale(900)) {
+              MediaQuery.textScalerOf(context).scale(1000)) {
             return Padding(
-              padding: const EdgeInsets.fromLTRB(16, 8, 12, 10),
+              padding: const EdgeInsets.fromLTRB(16, 8, 16, 10),
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
@@ -123,7 +129,7 @@ class StudioHeader extends StatelessWidget {
                     ),
                   ),
                   const SizedBox(height: 8),
-                  navigation,
+                  Center(child: navigation),
                 ],
               ),
             );
@@ -132,15 +138,16 @@ class StudioHeader extends StatelessWidget {
             padding: const EdgeInsets.symmetric(horizontal: 26, vertical: 12),
             child: Row(
               children: [
-                brand,
-                const SizedBox(width: 30),
+                Expanded(
+                  child: Align(alignment: Alignment.centerLeft, child: brand),
+                ),
+                navigation,
                 Expanded(
                   child: Align(
-                    alignment: Alignment.centerLeft,
-                    child: navigation,
+                    alignment: Alignment.centerRight,
+                    child: language,
                   ),
                 ),
-                language,
               ],
             ),
           );
