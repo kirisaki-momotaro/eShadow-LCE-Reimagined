@@ -15,6 +15,7 @@ import 'background_removal.dart';
 import 'cutout_preview.dart';
 import 'photo_drop_card.dart';
 import 'photo_cropper.dart';
+import 'mask_editor.dart';
 
 enum _Operation { importing, removing, exporting }
 
@@ -209,6 +210,21 @@ class _CutoutScreenState extends State<CutoutScreen> {
             _compareOriginal = false;
           });
       });
+
+  Future<void> _cleanUp() async {
+    final adjusted = await Navigator.push<Uint8List>(
+      context,
+      MaterialPageRoute(
+        builder: (_) => MaskEditor(original: _original!, cutout: _result!),
+      ),
+    );
+    if (adjusted != null && mounted) {
+      setState(() {
+        _result = adjusted;
+        _compareOriginal = false;
+      });
+    }
+  }
 
   Future<void> _export() =>
       _run(_Operation.exporting, _Notice.exportFailed, () async {
@@ -573,6 +589,11 @@ class _CutoutScreenState extends State<CutoutScreen> {
                   label: Text(labels.removeBackground),
                 )
               else ...[
+                FilledButton.icon(
+                  icon: const Icon(Icons.brush_outlined),
+                  onPressed: busy ? null : _cleanUp,
+                  label: Text(labels.cleanUp),
+                ),
                 OutlinedButton(
                   onPressed: busy ? null : () => setState(() => _result = null),
                   child: Text(labels.useOriginal),
