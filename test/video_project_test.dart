@@ -58,13 +58,15 @@ void main() {
     await project.split(0, 1);
     expect(project.clips.map((c) => c.frameCount), [1, 1, 2]);
     await project.remove(0);
-    expect(project.frameCount, 3);
+    expect(project.frameCount, 5);
     project.dispose();
     final reopened = await VideoProject.open(directory: storage);
     addTearDown(reopened.dispose);
     expect(reopened.clips.map((c) => c.takeNumber), [1, 2]);
-    expect(await reopened.frameAt(0), frames[2]);
-    expect(await reopened.frameAt(2), frames[4]);
+    final blank = await reopened.frameAt(0);
+    expect(img.decodeJpg(blank)!.getPixel(0, 0).r, 0);
+    expect(await reopened.frameAt(2), frames[2]);
+    expect(await reopened.frameAt(4), frames[4]);
     final export = File('${root.path}/joined.avi');
     await reopened.exportTo(export.path);
     final source = await StageAviSource.inspect(
@@ -73,17 +75,17 @@ void main() {
       StageRecorder.height,
       StageRecorder.fps,
     );
-    expect(source.frameCount, 3);
+    expect(source.frameCount, 5);
     final input = await export.open();
     try {
-      for (int i = 0; i < 3; i++) {
-        expect(await source.readFrame(input, i), frames[i + 2]);
+      for (int i = 0; i < 5; i++) {
+        expect(await source.readFrame(input, i), i < 2 ? blank : frames[i]);
       }
     } finally {
       await input.close();
     }
     await reopened.remove(0);
-    expect(await reopened.frameAt(0), frames[3]);
+    expect(await reopened.frameAt(3), frames[3]);
     expect(await storage.list().where((e) => e is Directory).length, 1);
   });
 
@@ -140,11 +142,30 @@ void main() {
         (0, 2),
       ]);
       expect(migrated.clips[2].start, 1);
+      await expectLater(migrated.setClipRange(2, 0, 2), throwsRangeError);
+      await migrated.moveClip(2, 3);
       await migrated.setClipRange(2, 0, 2);
       expect(await migrated.frameAt(2), frames[3]);
-      expect(jsonDecode(await manifest.readAsString())['version'], 2);
+      expect(jsonDecode(await manifest.readAsString())['version'], 3);
     },
   );
+
+  test('clips reorder independently and keep gaps across restarts', () async {
+    final project = await VideoProject.open(directory: storage);
+    await project.append(first);
+    await project.append(second);
+    expect(await project.moveClip(1, 0), 0);
+    expect(project.clips.map((c) => c.takeNumber), [2, 1]);
+    expect(await project.moveClip(1, 8), 1);
+    await project.setClipRange(0, 0, 1);
+    expect(project.clips.last.timelineStart, 8);
+    project.dispose();
+    final saved = await VideoProject.open(directory: storage);
+    addTearDown(saved.dispose);
+    expect(saved.frameCount, 11);
+    expect(await saved.frameAt(8), frames.first);
+    expect(img.decodeJpg(await saved.frameAt(6))!.getPixel(0, 0).r, 0);
+  });
 
   test('concurrent windows preserve takes and reject stale edits', () async {
     final a = await VideoProject.open(directory: storage);

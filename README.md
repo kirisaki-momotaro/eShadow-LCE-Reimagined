@@ -14,7 +14,7 @@ Use the expand icon beside **Record** for a presentation. Press **Escape** or us
 
 ### Edit a performance
 
-Open **Video editor** to play the takes in order. Drag either end of a selected clip to trim it. Move the playhead to the frame you want to split. You can extend a trimmed edge again up to the source or split boundary. Return to the stage to change the cast or scenery and record the next clip. The video project is saved on the device between sessions. Export creates one silent 960 × 540 Motion JPEG AVI at 20 fps. Frames come directly from the stage painter so menus, selection controls, and the recording indicator stay outside the video.
+Open **Video editor** to play the takes in order. Drag the middle of a clip to move it or change the order. Drag either edge to trim. Other clips keep their positions when you trim, and empty stretches play and export as black frames. Move the playhead to the frame you want to split. You can extend a trimmed edge again up to the source or split boundary. Return to the stage to change the cast or scenery and record the next clip. The video project is saved on the device between sessions. Export creates one silent 960 × 540 Motion JPEG AVI at 20 fps. Frames come directly from the stage painter so menus, selection controls, and the recording indicator stay outside the video.
 
 ### Make a figure
 

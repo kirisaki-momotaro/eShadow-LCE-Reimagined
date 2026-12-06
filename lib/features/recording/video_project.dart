@@ -1,6 +1,8 @@
 import 'dart:convert';
 import 'dart:io';
 
+import 'package:image/image.dart' as img;
+
 import 'package:flutter/foundation.dart';
 import 'package:path_provider/path_provider.dart';
 
@@ -16,14 +18,17 @@ class VideoClip {
     this.end,
     this.minStart,
     this.maxEnd,
+    this.timelineStart,
   );
   final String _take;
   final StageAviSource _source;
   final int takeNumber, start, end, minStart, maxEnd;
+  final int timelineStart;
   int get frameCount => end - start;
+  int get timelineEnd => timelineStart + frameCount;
   String get name => 'Take $takeNumber';
 
-  VideoClip _range(int from, int to, {int? first, int? last}) {
+  VideoClip _range(int from, int to, {int? first, int? last, int? position}) {
     RangeError.checkValueInInterval(from, minStart, maxEnd - 1);
     RangeError.checkValueInInterval(to, from + 1, maxEnd);
     return VideoClip._(
@@ -34,6 +39,7 @@ class VideoClip {
       to,
       first ?? minStart,
       last ?? maxEnd,
+      position ?? timelineStart + from - start,
     );
   }
 
@@ -54,6 +60,7 @@ class VideoClip {
     'end': end,
     'minStart': minStart,
     'maxEnd': maxEnd,
+    'timelineStart': timelineStart,
   };
 }
 
@@ -67,8 +74,10 @@ class VideoProject extends ChangeNotifier {
   bool _disposed = false;
 
   List<VideoClip> get clips => _clips;
-  int get frameCount =>
-      _clips.fold(0, (total, clip) => total + clip.frameCount);
+  int get frameCount => _clips.isEmpty ? 0 : _clips.last.timelineEnd;
+  static final _blackFrame = img.encodeJpg(
+    img.Image(width: StageRecorder.width, height: StageRecorder.height),
+  );
   File get _manifest => File('${_directory.path}/project.json');
 
   static Future<VideoProject> open({Directory? directory}) async {
@@ -115,7 +124,9 @@ class VideoProject extends ChangeNotifier {
         jsonDecode(await _manifest.readAsString()) as Map<String, dynamic>;
     final revision = data['revision'];
     final version = data['version'];
-    if ((version != 1 && version != 2) || revision is! int || revision < 1) {
+    if ((version != 1 && version != 2 && version != 3) ||
+        revision is! int ||
+        revision < 1) {
       throw const FormatException('Invalid video project');
     }
     if (_revision == revision) return;
@@ -137,7 +148,7 @@ class VideoProject extends ChangeNotifier {
           end = entry['end'] as int,
           number = entry['number'] as int;
       final int first, last;
-      if (version == 2) {
+      if (version != 1) {
         first = entry['minStart'] as int;
         last = entry['maxEnd'] as int;
       } else {
@@ -149,7 +160,8 @@ class VideoProject extends ChangeNotifier {
       }
       if (number < 1 ||
           number >= next ||
-          first < (previousEnd[take] ?? 0) ||
+          first < 0 ||
+          (version != 3 && first < (previousEnd[take] ?? 0)) ||
           start < first ||
           start >= end ||
           end > last ||
@@ -157,7 +169,27 @@ class VideoProject extends ChangeNotifier {
         throw const FormatException('Invalid clip range');
       }
       previousEnd[take] = last;
-      clips.add(VideoClip._(take, number, source, start, end, first, last));
+      final previous = clips.isEmpty ? 0 : clips.last.timelineEnd;
+      final position = version == 3 ? entry['timelineStart'] as int : previous;
+      if (position < previous) throw const FormatException('Overlapping clips');
+      clips.add(
+        VideoClip._(take, number, source, start, end, first, last, position),
+      );
+    }
+    if (version == 3) {
+      // Split pieces can be reordered on the timeline, but their source ranges stay disjoint.
+      final bySource = clips.toList()
+        ..sort((a, b) {
+          final take = a._take.compareTo(b._take);
+          return take == 0 ? a.minStart.compareTo(b.minStart) : take;
+        });
+      for (var i = 1; i < bySource.length; i++) {
+        final previous = bySource[i - 1], current = bySource[i];
+        if (previous._take == current._take &&
+            previous.maxEnd > current.minStart) {
+          throw const FormatException('Overlapping source ranges');
+        }
+      }
     }
     _set(clips, revision, next);
   }
@@ -181,7 +213,7 @@ class VideoProject extends ChangeNotifier {
     final temp = File('${_manifest.path}.pending');
     await temp.writeAsString(
       jsonEncode({
-        'version': 2,
+        'version': 3,
         'revision': revision,
         'nextTake': next,
         'clips': [for (final clip in clips) clip._json()],
@@ -208,6 +240,7 @@ class VideoProject extends ChangeNotifier {
         source.frameCount,
         0,
         source.frameCount,
+        frameCount,
       );
       await _commit([..._clips, clip], _nextTake + 1);
     } catch (_) {
@@ -225,6 +258,12 @@ class VideoProject extends ChangeNotifier {
       }
       final changed = _clips.toList()
         ..replaceRange(index, index + 1, replace(selected));
+      var previous = 0;
+      for (final clip in changed) {
+        if (clip.timelineStart < previous)
+          throw RangeError('Clip overlaps a timeline boundary');
+        previous = clip.timelineEnd;
+      }
       await _commit(changed, _nextTake);
       if (!changed.any((clip) => clip._take == selected._take)) {
         // A player on Windows may still hold the removed take open.
@@ -255,16 +294,56 @@ class VideoProject extends ChangeNotifier {
 
   Future<void> remove(int index) => _edit(index, (_) => []);
 
-  Future<Uint8List> frameAt(int projectFrame) async {
-    if (projectFrame < 0) throw RangeError.value(projectFrame);
-    var index = projectFrame;
-    for (final clip in _clips) {
-      if (index < clip.frameCount) {
-        return clip._frame(clip.start + index);
+  Future<int> moveClip(int index, int targetFrame) {
+    final selected = _clips[index];
+    RangeError.checkNotNegative(targetFrame);
+    return _locked(() async {
+      await _refresh();
+      if (index >= _clips.length || !identical(_clips[index], selected))
+        throw StateError('The selected clip has changed');
+      if (targetFrame == selected.timelineStart) return index;
+      final clips = _clips.toList()..removeAt(index);
+      var position = targetFrame;
+      var insert = 0;
+      for (final clip in clips) {
+        if (position <= clip.timelineStart) break;
+        if (position < clip.timelineEnd) {
+          if ((position - clip.timelineStart) * 2 < clip.frameCount) {
+            position = clip.timelineStart;
+            break;
+          }
+          position = clip.timelineEnd;
+          insert++;
+          break;
+        }
+        insert++;
       }
-      index -= clip.frameCount;
+      clips.insert(
+        insert,
+        selected._range(selected.start, selected.end, position: position),
+      );
+      for (var i = insert + 1; i < clips.length; i++) {
+        final next = clips[i];
+        if (next.timelineStart >= clips[i - 1].timelineEnd) break;
+        clips[i] = next._range(
+          next.start,
+          next.end,
+          position: clips[i - 1].timelineEnd,
+        );
+      }
+      await _commit(clips, _nextTake);
+      return insert;
+    });
+  }
+
+  Future<Uint8List> frameAt(int projectFrame) async {
+    RangeError.checkValueInInterval(projectFrame, 0, frameCount - 1);
+    for (final clip in _clips) {
+      if (projectFrame < clip.timelineStart) break;
+      if (projectFrame < clip.timelineEnd)
+        return clip._frame(clip.start + projectFrame - clip.timelineStart);
     }
-    throw RangeError.value(projectFrame);
+    return _blackFrame;
   }
 
   Future<Uint8List> sourceFrameAt(int clipIndex, int absoluteFrame) =>
@@ -293,6 +372,9 @@ class VideoProject extends ChangeNotifier {
       try {
         var slot = 0;
         for (final clip in _clips) {
+          while (slot < clip.timelineStart) {
+            await writer.frame(_blackFrame, slot++);
+          }
           final input = await clip._source.file.open();
           try {
             for (int i = clip.start; i < clip.end; i++) {
