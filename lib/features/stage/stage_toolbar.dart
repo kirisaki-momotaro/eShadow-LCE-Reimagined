@@ -12,7 +12,6 @@ class StageToolbar extends StatefulWidget {
     required this.onExpand,
     this.onLayers,
     required this.recordingControl,
-    required this.recordingStatus,
     this.onDiscard,
   });
 
@@ -21,7 +20,6 @@ class StageToolbar extends StatefulWidget {
   final VoidCallback onExpand;
   final VoidCallback? onLayers;
   final Widget recordingControl;
-  final String? recordingStatus;
   final VoidCallback? onDiscard;
 
   @override
@@ -86,106 +84,93 @@ class _StageToolbarState extends State<StageToolbar> {
           color: colors.primary,
           child: Padding(
             padding: const EdgeInsets.fromLTRB(12, 6, 12, 10),
-            child: Column(
-              children: [
-                if (widget.recordingStatus case final message?)
-                  Semantics(
-                    liveRegion: true,
-                    child: Padding(
-                      padding: const EdgeInsets.only(bottom: 6),
-                      child: Text(
-                        message,
-                        style: TextStyle(color: colors.onPrimary),
+            child: Center(
+              heightFactor: 1,
+              child: TapRegion(
+                onTapOutside: (_) => _close(),
+                child: CallbackShortcuts(
+                  bindings: {
+                    const SingleActivator(LogicalKeyboardKey.escape): _close,
+                  },
+                  child: AnimatedSize(
+                    duration: const Duration(milliseconds: 160),
+                    curve: Curves.easeOut,
+                    child: DecoratedBox(
+                      decoration: BoxDecoration(
+                        color: const Color(0xff2b2b2b),
+                        border: Border.all(color: const Color(0xff545454)),
+                        borderRadius: BorderRadius.circular(36),
                       ),
-                    ),
-                  ),
-                TapRegion(
-                  onTapOutside: (_) => _close(),
-                  child: CallbackShortcuts(
-                    bindings: {
-                      const SingleActivator(LogicalKeyboardKey.escape): _close,
-                    },
-                    child: AnimatedSize(
-                      duration: const Duration(milliseconds: 160),
-                      curve: Curves.easeOut,
-                      child: DecoratedBox(
-                        decoration: BoxDecoration(
-                          color: const Color(0xff2b2b2b),
-                          border: Border.all(color: const Color(0xff545454)),
-                          borderRadius: BorderRadius.circular(36),
+                      child: Padding(
+                        padding: const EdgeInsets.symmetric(
+                          horizontal: 5,
+                          vertical: 4,
                         ),
-                        child: Padding(
-                          padding: const EdgeInsets.symmetric(
-                            horizontal: 5,
-                            vertical: 4,
-                          ),
-                          child: Row(
-                            mainAxisSize: MainAxisSize.min,
-                            children: [
-                              IconButton(
-                                tooltip: labels.expandStage,
-                                color: colors.onPrimary,
-                                onPressed: () {
-                                  _close();
-                                  widget.onExpand();
-                                },
-                                icon: const Icon(
-                                  Icons.open_in_full_rounded,
-                                  size: 20,
-                                ),
+                        child: Row(
+                          mainAxisSize: MainAxisSize.min,
+                          children: [
+                            IconButton(
+                              tooltip: labels.expandStage,
+                              color: colors.onPrimary,
+                              onPressed: () {
+                                _close();
+                                widget.onExpand();
+                              },
+                              icon: const Icon(
+                                Icons.open_in_full_rounded,
+                                size: 20,
                               ),
-                              widget.recordingControl,
-                              if (_expanded)
-                                Flexible(
-                                  child: SingleChildScrollView(
-                                    scrollDirection: Axis.horizontal,
-                                    child: Row(
-                                      mainAxisSize: MainAxisSize.min,
-                                      children: [
-                                        if (widget.onLayers != null &&
-                                            widget.controller.items.isNotEmpty)
-                                          _action(
-                                            labels.layers,
-                                            widget.onLayers!,
-                                          ),
+                            ),
+                            Flexible(child: widget.recordingControl),
+                            if (_expanded)
+                              Flexible(
+                                child: SingleChildScrollView(
+                                  scrollDirection: Axis.horizontal,
+                                  child: Row(
+                                    mainAxisSize: MainAxisSize.min,
+                                    children: [
+                                      if (widget.onLayers != null &&
+                                          widget.controller.items.isNotEmpty)
                                         _action(
-                                          labels.stageHelp,
-                                          () => _help(context, labels),
+                                          labels.layers,
+                                          widget.onLayers!,
                                         ),
-                                        if (widget.controller.items.isNotEmpty)
-                                          _action(
-                                            labels.clearStage,
-                                            widget.onClear,
-                                          ),
-                                        if (widget.onDiscard
-                                            case final discard?)
-                                          _action(
-                                            labels.discardRecording,
-                                            discard,
-                                          ),
-                                      ],
-                                    ),
+                                      _action(
+                                        labels.stageHelp,
+                                        () => _help(context, labels),
+                                      ),
+                                      if (widget.controller.items.isNotEmpty)
+                                        _action(
+                                          labels.clearStage,
+                                          widget.onClear,
+                                        ),
+                                      if (widget.onDiscard case final discard?)
+                                        _action(
+                                          labels.discardRecording,
+                                          discard,
+                                        ),
+                                    ],
                                   ),
                                 ),
-                              IconButton(
-                                tooltip: _expanded ? labels.done : labels.more,
-                                color: colors.onPrimary,
-                                onPressed: () =>
-                                    setState(() => _expanded = !_expanded),
-                                icon: Icon(
-                                  _expanded
-                                      ? Icons.close_rounded
-                                      : Icons.more_horiz_rounded,
-                                ),
                               ),
-                            ],
-                          ),
+                            IconButton(
+                              tooltip: _expanded ? labels.done : labels.more,
+                              color: colors.onPrimary,
+                              onPressed: () =>
+                                  setState(() => _expanded = !_expanded),
+                              icon: Icon(
+                                _expanded
+                                    ? Icons.close_rounded
+                                    : Icons.more_horiz_rounded,
+                              ),
+                            ),
+                          ],
                         ),
                       ),
                     ),
                   ),
                 ),
-              ],
+              ),
             ),
           ),
         );

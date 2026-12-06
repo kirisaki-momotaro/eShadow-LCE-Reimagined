@@ -18,6 +18,8 @@ import '../stage/stage_view.dart';
 import '../video_editor/video_editor_screen.dart';
 import 'studio_header.dart';
 
+enum _RecordingNotice { saved, failed, saveFailed }
+
 class StudioScreen extends StatefulWidget {
   const StudioScreen({super.key, required this.onLanguageChanged});
 
@@ -37,7 +39,8 @@ class _StudioScreenState extends State<StudioScreen> {
   var _createdFailed = false;
   var _presenting = false;
   var _recordingBusy = false;
-  Timer? _savedNotice;
+  Timer? _recordingNoticeTimer;
+  _RecordingNotice? _recordingNotice;
   Future<VideoProject>? _project;
 
   @override
@@ -50,7 +53,7 @@ class _StudioScreenState extends State<StudioScreen> {
 
   @override
   void dispose() {
-    _savedNotice?.cancel();
+    _recordingNoticeTimer?.cancel();
     _recorder.removeListener(_recordingChanged);
     _recorder.dispose();
     _stageFocus.dispose();
@@ -124,20 +127,34 @@ class _StudioScreenState extends State<StudioScreen> {
 
   void _recordingChanged() => setState(() {});
 
+  void _reportRecording(_RecordingNotice notice) {
+    _recordingNoticeTimer?.cancel();
+    setState(() {
+      _recordingNotice = notice;
+      _recordingNoticeTimer = Timer(
+        Duration(seconds: notice == _RecordingNotice.saved ? 2 : 4),
+        () {
+          if (mounted) setState(() => _recordingNotice = null);
+        },
+      );
+    });
+  }
+
   Future<void> _recordingAction(
     Future<void> Function() action,
-    String failureMessage,
+    _RecordingNotice failure,
   ) async {
     if (_recordingBusy) return;
-    setState(() => _recordingBusy = true);
+    _recordingNoticeTimer?.cancel();
+    setState(() {
+      _recordingBusy = true;
+      _recordingNotice = null;
+    });
     try {
       await action();
     } catch (error) {
       debugPrint('Recording operation failed: $error');
-      if (mounted) {
-        ScaffoldMessenger.of(context)
-            .showSnackBar(SnackBar(content: Text(failureMessage)));
-      }
+      if (mounted) _reportRecording(failure);
     } finally {
       if (mounted) setState(() => _recordingBusy = false);
     }
@@ -145,28 +162,20 @@ class _StudioScreenState extends State<StudioScreen> {
 
   Future<VideoProject> _openProject() => _project ??= VideoProject.open();
 
-  Future<void> _appendRecording(StudioStrings labels) =>
-      _recordingAction(() async {
-        final take = await _recorder.stop();
-        if (take == null || !mounted) return;
-        final VideoProject project;
-        try {
-          project = await _openProject();
-        } catch (_) {
-          _project = null;
-          rethrow;
-        }
-        await project.append(take);
-        await _recorder.discard();
-        if (mounted && !_presenting) {
-          _savedNotice?.cancel();
-          setState(() {
-            _savedNotice = Timer(const Duration(seconds: 2), () {
-              if (mounted) setState(() => _savedNotice = null);
-            });
-          });
-        }
-      }, labels.recordingSaveFailed);
+  Future<void> _appendRecording() => _recordingAction(() async {
+    final take = await _recorder.stop();
+    if (take == null || !mounted) return;
+    final VideoProject project;
+    try {
+      project = await _openProject();
+    } catch (_) {
+      _project = null;
+      rethrow;
+    }
+    await project.append(take);
+    await _recorder.discard();
+    if (mounted && !_presenting) _reportRecording(_RecordingNotice.saved);
+  }, _RecordingNotice.saveFailed);
 
   Future<void> _discardRecording(StudioStrings labels) =>
       _recordingAction(() async {
@@ -187,7 +196,7 @@ class _StudioScreenState extends State<StudioScreen> {
           ),
         );
         if (confirmed == true && mounted) await _recorder.discard();
-      }, labels.recordingFailed);
+      }, _RecordingNotice.failed);
 
   Widget _recordingControl(StudioStrings labels) {
     final style = FilledButton.styleFrom(
@@ -201,16 +210,24 @@ class _StudioScreenState extends State<StudioScreen> {
     if (_recorder.isRecording) {
       return FilledButton.icon(
         style: style,
-        onPressed: busy ? null : () => _appendRecording(labels),
+        onPressed: busy ? null : _appendRecording,
         icon: const RecordingDot(recording: true),
-        label: Text(labels.stopRecording),
+        label: Text(
+          labels.stopRecording,
+          maxLines: 1,
+          overflow: TextOverflow.ellipsis,
+        ),
       );
     }
     if (_recorder.hasUnsavedRecording) {
       return FilledButton(
         style: style,
-        onPressed: busy ? null : () => _appendRecording(labels),
-        child: Text(labels.saveRecording),
+        onPressed: busy ? null : _appendRecording,
+        child: Text(
+          labels.saveRecording,
+          maxLines: 1,
+          overflow: TextOverflow.ellipsis,
+        ),
       );
     }
     return FilledButton.icon(
@@ -218,12 +235,12 @@ class _StudioScreenState extends State<StudioScreen> {
       icon: const RecordingDot(recording: false),
       onPressed: busy
           ? null
-          : () => _recordingAction(() async {
-              _savedNotice?.cancel();
-              _savedNotice = null;
-              await _recorder.start();
-            }, labels.recordingFailed),
-      label: Text(labels.startRecording),
+          : () => _recordingAction(_recorder.start, _RecordingNotice.failed),
+      label: Text(
+        labels.startRecording,
+        maxLines: 1,
+        overflow: TextOverflow.ellipsis,
+      ),
     );
   }
 
@@ -267,6 +284,13 @@ class _StudioScreenState extends State<StudioScreen> {
     final colors = Theme.of(context).colorScheme;
     final isFigure = _page == StudioPage.figures;
     final selected = _stage.items.toSet();
+
+    final recordingMessage = switch (_recordingNotice) {
+      _RecordingNotice.saved => labels.recordingSaved,
+      _RecordingNotice.failed => labels.recordingFailed,
+      _RecordingNotice.saveFailed => labels.recordingSaveFailed,
+      null => _recorder.error == null ? null : labels.recordingFailed,
+    };
 
     return Scaffold(
       body: SafeArea(
@@ -349,8 +373,7 @@ class _StudioScreenState extends State<StudioScreen> {
                                           _PresentationButton(
                                             onPressed: _recordingBusy
                                                 ? null
-                                                : () =>
-                                                      _appendRecording(labels),
+                                                : _appendRecording,
                                             label: labels.stopRecording,
                                             recording: true,
                                           ),
@@ -360,6 +383,49 @@ class _StudioScreenState extends State<StudioScreen> {
                                           label: labels.exitFullScreen,
                                         ),
                                       ],
+                                    ),
+                                  ),
+                                if (recordingMessage case final message?)
+                                  Positioned(
+                                    left: 12,
+                                    right: 12,
+                                    bottom: 12,
+                                    child: IgnorePointer(
+                                      child: Center(
+                                        heightFactor: 1,
+                                        child: ConstrainedBox(
+                                          constraints: const BoxConstraints(
+                                            maxWidth: 420,
+                                          ),
+                                          child: DecoratedBox(
+                                            decoration: BoxDecoration(
+                                              color: colors.primary,
+                                              border: Border.all(
+                                                color: const Color(0xff656565),
+                                              ),
+                                              borderRadius:
+                                                  BorderRadius.circular(12),
+                                            ),
+                                            child: Padding(
+                                              padding:
+                                                  const EdgeInsets.symmetric(
+                                                    horizontal: 14,
+                                                    vertical: 8,
+                                                  ),
+                                              child: Semantics(
+                                                liveRegion: true,
+                                                child: Text(
+                                                  message,
+                                                  textAlign: TextAlign.center,
+                                                  style: TextStyle(
+                                                    color: colors.onPrimary,
+                                                  ),
+                                                ),
+                                              ),
+                                            ),
+                                          ),
+                                        ),
+                                      ),
                                     ),
                                   ),
                               ],
@@ -427,11 +493,6 @@ class _StudioScreenState extends State<StudioScreen> {
                 recordingControl: _recordingControl(labels),
                 onDiscard: _recorder.hasUnsavedRecording && !_recordingBusy
                     ? () => _discardRecording(labels)
-                    : null,
-                recordingStatus: _recorder.error != null
-                    ? labels.recordingFailed
-                    : _savedNotice != null && !_recorder.isRecording
-                    ? labels.recordingSaved
                     : null,
               ),
             if ((_page == StudioPage.figures || _page == StudioPage.scenery) &&

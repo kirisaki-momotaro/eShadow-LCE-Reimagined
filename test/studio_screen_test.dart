@@ -1,4 +1,8 @@
+import 'dart:io';
+
 import 'package:eshadow/app.dart';
+import 'package:eshadow/features/recording/stage_recorder.dart';
+import 'package:eshadow/features/stage/stage_toolbar.dart';
 import 'package:eshadow/features/stage/stage_inspector.dart';
 import 'package:eshadow/features/stage/stage_view.dart';
 import 'package:flutter/services.dart';
@@ -174,6 +178,115 @@ void main() {
     await tester.tap(find.text('Clear stage'));
     await tester.pumpAndSettle();
     expect(stage.controller.items, isEmpty);
+    expect(tester.takeException(), isNull);
+  });
+
+  testWidgets('Recording feedback leaves the stage and dock in place', (
+    tester,
+  ) async {
+    const wide = Size(1280, 720);
+    const compact = Size(430, 680);
+    await tester.binding.setSurfaceSize(wide);
+    addTearDown(() => tester.binding.setSurfaceSize(null));
+    final directory = await tester.runAsync(
+      () => Directory.systemTemp.createTemp('eshadow-recording-notice-'),
+    );
+    addTearDown(() => directory!.delete(recursive: true));
+
+    final messenger = tester.binding.defaultBinaryMessenger;
+    const support = MethodChannel('plugins.flutter.io/path_provider');
+    const presentation = MethodChannel('eshadow/presentation');
+    var storageAvailable = true;
+    messenger.setMockMethodCallHandler(
+      support,
+      (call) async =>
+          call.method == 'getApplicationSupportDirectory' && storageAvailable
+          ? directory!.path
+          : null,
+    );
+    messenger.setMockMethodCallHandler(presentation, (_) async => null);
+    addTearDown(() {
+      messenger.setMockMethodCallHandler(support, null);
+      messenger.setMockMethodCallHandler(presentation, null);
+    });
+
+    await tester.pumpWidget(const EShadowApp());
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Stage'));
+    await tester.pumpAndSettle();
+    final canvas = find.byKey(const ValueKey('stage-canvas'));
+    final toolbar = find.byType(StageToolbar);
+    final wideCanvas = tester.getRect(canvas);
+
+    await tester.binding.setSurfaceSize(compact);
+    await tester.pumpAndSettle();
+    final compactCanvas = tester.getRect(canvas);
+    final compactDock = tester.getRect(toolbar);
+
+    final recorder = tester.widget<StageView>(find.byType(StageView)).recorder!;
+    final frame = Uint8List(StageRecorder.width * StageRecorder.height * 4);
+    recorder.captureStage = (force) async => force ? frame : null;
+
+    Future<void> waitFor(bool Function() condition) async {
+      for (var attempt = 0; attempt < 150 && !condition(); attempt++) {
+        await tester.runAsync(
+          () => Future<void>.delayed(const Duration(milliseconds: 8)),
+        );
+        await tester.pump(const Duration(milliseconds: 16));
+      }
+      expect(condition(), isTrue);
+    }
+
+    await tester.tap(find.text('Record'));
+    await waitFor(() => recorder.isRecording);
+    await tester.pump(const Duration(milliseconds: 180));
+    await tester.pump(const Duration(milliseconds: 180));
+    await tester.tap(find.byTooltip('Expand stage'));
+    await tester.pump(const Duration(milliseconds: 180));
+    final presentationCanvas = tester.getRect(canvas);
+    storageAvailable = false;
+    await tester.tap(find.text('Stop recording'));
+
+    final failure = find.text(
+      'Could not add the take to the video. Try again.',
+    );
+    await waitFor(() => failure.evaluate().isNotEmpty);
+    expect(tester.getRect(canvas), presentationCanvas);
+    expect(find.text('Exit full screen').hitTestable(), findsOneWidget);
+    await tester.tap(find.text('Exit full screen'));
+    await tester.pump();
+    expect(tester.getRect(canvas), compactCanvas);
+    expect(tester.getRect(toolbar), compactDock);
+    expect(
+      tester.getBottomLeft(failure).dy,
+      lessThan(tester.getTopLeft(toolbar).dy),
+    );
+
+    storageAvailable = true;
+    final retry = find.text('Add take to video editor');
+    expect(retry.hitTestable(), findsOneWidget);
+    await tester.tap(retry);
+    final saved = find.text('Take added to Video editor.');
+    await waitFor(() => saved.evaluate().isNotEmpty);
+    expect(tester.getRect(canvas), compactCanvas);
+    expect(tester.getRect(toolbar), compactDock);
+    expect(
+      tester.getBottomLeft(saved).dy,
+      lessThan(tester.getTopLeft(toolbar).dy),
+    );
+
+    await tester.tap(find.byTooltip('More'));
+    await tester.pump(const Duration(milliseconds: 170));
+    expect(find.text('Stage help').hitTestable(), findsOneWidget);
+    expect(tester.getRect(canvas), compactCanvas);
+
+    await tester.binding.setSurfaceSize(wide);
+    await tester.pump(const Duration(milliseconds: 170));
+    expect(saved, findsOneWidget);
+    expect(tester.getRect(canvas), wideCanvas);
+    await tester.pump(const Duration(seconds: 2));
+    expect(saved, findsNothing);
+    expect(tester.getRect(canvas), wideCanvas);
     expect(tester.takeException(), isNull);
   });
 }

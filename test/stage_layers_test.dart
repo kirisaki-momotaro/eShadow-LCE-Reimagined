@@ -71,52 +71,41 @@ void main() {
     },
   );
 
-  testWidgets(
-    'Saved-take notice stays above usable stage controls on a compact screen',
-    (tester) async {
-      await tester.binding.setSurfaceSize(const Size(430, 680));
-      addTearDown(() => tester.binding.setSurfaceSize(null));
-      final labels = StudioStrings(const Locale('en'));
-      final stage = StageController();
-      var recording = false;
-      await tester.pumpWidget(
-        MaterialApp(
-          home: Scaffold(
-            bottomNavigationBar: StatefulBuilder(
-              builder: (context, refresh) => StageToolbar(
-                controller: stage,
-                onClear: () {},
-                onExpand: () {},
-                recordingControl: IconButton(
-                  tooltip: recording
-                      ? labels.stopRecording
-                      : labels.startRecording,
-                  icon: Icon(
-                    recording ? Icons.stop : Icons.fiber_manual_record,
-                  ),
-                  onPressed: () => refresh(() => recording = !recording),
-                ),
-                recordingStatus: recording ? null : labels.recordingSaved,
+  testWidgets('Expanded compact dock keeps Stage help and Record accessible', (
+    tester,
+  ) async {
+    await tester.binding.setSurfaceSize(const Size(430, 680));
+    addTearDown(() => tester.binding.setSurfaceSize(null));
+    final labels = StudioStrings(const Locale('en'));
+    final stage = StageController();
+    var recording = false;
+    await tester.pumpWidget(
+      MaterialApp(
+        home: Scaffold(
+          bottomNavigationBar: StatefulBuilder(
+            builder: (context, refresh) => StageToolbar(
+              controller: stage,
+              onClear: () {},
+              onExpand: () {},
+              recordingControl: IconButton(
+                tooltip: recording
+                    ? labels.stopRecording
+                    : labels.startRecording,
+                icon: Icon(recording ? Icons.stop : Icons.fiber_manual_record),
+                onPressed: () => refresh(() => recording = !recording),
               ),
             ),
           ),
         ),
-      );
-      final saved = find.text(labels.recordingSaved);
-      final record = find.byTooltip(labels.startRecording);
-      expect(
-        tester.getBottomLeft(saved).dy,
-        lessThan(tester.getTopLeft(record).dy),
-      );
-      await tester.tap(find.byTooltip('More'));
-      await tester.pumpAndSettle();
-      expect(find.text('Stage help').hitTestable(), findsOneWidget);
-      expect(saved, findsOneWidget);
-      await tester.tap(record);
-      await tester.pumpAndSettle();
-      expect(find.byTooltip(labels.stopRecording), findsOneWidget);
-      expect(saved, findsNothing);
-      expect(tester.takeException(), isNull);
-    },
-  );
+      ),
+    );
+    final record = find.byTooltip(labels.startRecording);
+    await tester.tap(find.byTooltip('More'));
+    await tester.pumpAndSettle();
+    expect(find.text('Stage help').hitTestable(), findsOneWidget);
+    await tester.tap(record);
+    await tester.pumpAndSettle();
+    expect(find.byTooltip(labels.stopRecording), findsOneWidget);
+    expect(tester.takeException(), isNull);
+  });
 }
