@@ -17,11 +17,11 @@ void main() {
     expect(find.text('3. Cut pieces'), findsOneWidget);
     expect(find.text('4. Add joints'), findsOneWidget);
     expect(find.text('Open photo'), findsOneWidget);
-    expect(find.text('Original'), findsOneWidget);
+    expect(find.text('Start with a picture'), findsOneWidget);
     expect(find.text('Cutout'), findsNothing);
     await tester.binding.setSurfaceSize(const Size(700, 900));
     await tester.pumpAndSettle();
-    expect(find.text('Next'), findsOneWidget);
+    expect(find.text('Next'), findsNothing);
     expect(tester.takeException(), isNull);
   });
 

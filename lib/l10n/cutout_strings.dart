@@ -48,10 +48,9 @@ class CutoutStrings {
   String titleFor(bool figure) => figure
       ? _text('Create a figure', 'Δημιουργία φιγούρας')
       : _text('Create scenery', 'Δημιουργία σκηνικού');
-  String get creatorHint => _text(
-    'Drop a JPEG or PNG here, or choose Open photo. You can keep or remove the background.',
-    'Σύρετε εδώ μια εικόνα JPEG ή PNG ή επιλέξτε Άνοιγμα φωτογραφίας. Μπορείτε να κρατήσετε ή να αφαιρέσετε το φόντο.',
-  );
+  String get dropTitle => _text('Start with a picture', 'Ξεκίνα με μια εικόνα');
+  String get creatorHint =>
+      _text('Drop a JPG or PNG here', 'Σύρε εδώ μια εικόνα JPG ή PNG');
   String get dropOne => _text(
     'Drop one JPEG or PNG at a time.',
     'Σύρετε μία εικόνα JPEG ή PNG τη φορά.',

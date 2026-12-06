@@ -13,6 +13,7 @@ import '../creation/rig_draft.dart';
 import '../creation/rig_editor.dart';
 import 'background_removal.dart';
 import 'cutout_preview.dart';
+import 'photo_drop_card.dart';
 
 enum _Operation { importing, removing, exporting }
 
@@ -45,6 +46,7 @@ class _CutoutScreenState extends State<CutoutScreen> {
 
   bool _dragging = false;
   bool _isBackdrop = true;
+  bool _compareOriginal = false;
   int _step = 0;
   RigDraft? _draft;
   Uint8List? _original;
@@ -98,7 +100,8 @@ class _CutoutScreenState extends State<CutoutScreen> {
         bytes[2] == 0xff;
     final isPng =
         bytes.length >= 8 &&
-        ByteData.sublistView(bytes).getUint64(0) == 0x89504e470d0a1a0a;
+        ByteData.sublistView(bytes).getUint32(0) == 0x89504e47 &&
+        ByteData.sublistView(bytes).getUint32(4) == 0x0d0a1a0a;
     if (!isJpeg && !isPng) throw const FormatException('Expected JPEG or PNG');
     final codec = await ui.instantiateImageCodec(bytes);
     late Uint8List png;
@@ -148,7 +151,11 @@ class _CutoutScreenState extends State<CutoutScreen> {
   Future<void> _remove() =>
       _run(_Operation.removing, _Notice.removalFailed, () async {
         final result = await removeBackground(_original!);
-        if (mounted) setState(() => _result = result);
+        if (mounted)
+          setState(() {
+            _result = result;
+            _compareOriginal = false;
+          });
       });
 
   Future<void> _export() =>
@@ -246,38 +253,64 @@ class _CutoutScreenState extends State<CutoutScreen> {
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.stretch,
           children: [
-            Padding(
-              padding: const EdgeInsets.fromLTRB(22, 16, 22, 10),
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  Text(
-                    labels.titleFor(widget.isFigure),
-                    style: Theme.of(context).textTheme.titleLarge,
-                  ),
-                  const SizedBox(height: 8),
-                  Wrap(
-                    spacing: 16,
-                    runSpacing: 4,
-                    children: [
-                      for (var i = 0; i < steps.length; i++)
-                        Semantics(
-                          selected: i == _step,
-                          child: Text(
-                            '${i + 1}. ${steps[i]}',
-                            style: TextStyle(
-                              fontWeight: i == _step
-                                  ? FontWeight.w800
-                                  : FontWeight.normal,
-                              color: i == _step
-                                  ? colors.onSurface
-                                  : colors.onSurfaceVariant,
+            ColoredBox(
+              color: const Color(0xff242321),
+              child: Padding(
+                padding: const EdgeInsets.symmetric(
+                  horizontal: 22,
+                  vertical: 12,
+                ),
+                child: Wrap(
+                  spacing: 24,
+                  runSpacing: 10,
+                  crossAxisAlignment: WrapCrossAlignment.center,
+                  children: [
+                    Text(
+                      labels.titleFor(widget.isFigure),
+                      style: const TextStyle(
+                        color: Colors.white,
+                        fontFamily: 'DejaVu Serif',
+                        fontSize: 24,
+                        fontWeight: FontWeight.bold,
+                      ),
+                    ),
+                    Wrap(
+                      spacing: 6,
+                      runSpacing: 4,
+                      children: [
+                        for (var i = 0; i < steps.length; i++)
+                          Semantics(
+                            selected: i == _step,
+                            child: DecoratedBox(
+                              decoration: BoxDecoration(
+                                color: i == _step
+                                    ? const Color(0xfff5ead1)
+                                    : Colors.transparent,
+                                borderRadius: BorderRadius.circular(20),
+                              ),
+                              child: Padding(
+                                padding: const EdgeInsets.symmetric(
+                                  horizontal: 10,
+                                  vertical: 6,
+                                ),
+                                child: Text(
+                                  '${i + 1}. ${steps[i]}',
+                                  style: TextStyle(
+                                    color: i == _step
+                                        ? colors.onSurface
+                                        : const Color(0xffded8cb),
+                                    fontWeight: i == _step
+                                        ? FontWeight.bold
+                                        : FontWeight.normal,
+                                  ),
+                                ),
+                              ),
                             ),
                           ),
-                        ),
-                    ],
-                  ),
-                ],
+                      ],
+                    ),
+                  ],
+                ),
               ),
             ),
             const Divider(height: 1),
@@ -330,14 +363,15 @@ class _CutoutScreenState extends State<CutoutScreen> {
                           },
                     child: Text(labels.back),
                   ),
-                  FilledButton(
-                    onPressed: !ready
-                        ? null
-                        : last
-                        ? _save
-                        : () => _go(_step + 1),
-                    child: Text(last ? labels.addToLibrary : labels.next),
-                  ),
+                  if (_original != null)
+                    FilledButton(
+                      onPressed: !ready
+                          ? null
+                          : last
+                          ? _save
+                          : () => _go(_step + 1),
+                      child: Text(last ? labels.addToLibrary : labels.next),
+                    ),
                 ],
               ),
             ),
@@ -366,86 +400,109 @@ class _CutoutScreenState extends State<CutoutScreen> {
             ? Border.all(color: Theme.of(context).colorScheme.primary, width: 3)
             : null,
       ),
-      child: ListView(
-        padding: const EdgeInsets.all(24),
-        children: [
-          Text(
-            labels.importImage,
-            style: Theme.of(context).textTheme.headlineMedium,
-          ),
-          const SizedBox(height: 8),
-          Text(labels.creatorHint),
-          const SizedBox(height: 12),
-          Align(
-            alignment: Alignment.centerLeft,
-            child: OutlinedButton(
-              onPressed: busy ? null : _import,
-              child: Text(labels.openPhoto),
+      child: Center(
+        child: SingleChildScrollView(
+          padding: const EdgeInsets.all(20),
+          child: ConstrainedBox(
+            constraints: const BoxConstraints(maxWidth: 680),
+            child: SizedBox(
+              width: double.infinity,
+              child: _original == null
+                  ? PhotoDropCard(
+                      figure: widget.isFigure,
+                      dragging: _dragging,
+                      onOpen: busy ? null : _import,
+                      labels: labels,
+                    )
+                  : Column(
+                      crossAxisAlignment: CrossAxisAlignment.stretch,
+                      children: [
+                        CutoutPreview(
+                          title: labels.original,
+                          bytes: _original,
+                          height: 215,
+                          hint: labels.originalHint,
+                        ),
+                        const SizedBox(height: 16),
+                        TextField(
+                          controller: _name,
+                          enabled: !busy,
+                          decoration: InputDecoration(
+                            labelText: labels.libraryName,
+                            border: const OutlineInputBorder(),
+                          ),
+                          onChanged: (_) => setState(() {}),
+                        ),
+                        Align(
+                          alignment: Alignment.centerRight,
+                          child: TextButton(
+                            onPressed: busy ? null : _import,
+                            child: Text(labels.replace),
+                          ),
+                        ),
+                      ],
+                    ),
             ),
           ),
-          if (_original != null) ...[
-            TextField(
-              controller: _name,
-              enabled: !busy,
-              decoration: InputDecoration(labelText: labels.libraryName),
-              onChanged: (_) => setState(() {}),
-            ),
-            const SizedBox(height: 16),
-          ],
-          CutoutPreview(
-            title: labels.original,
-            bytes: _original,
-            height: 245,
-            hint: labels.originalHint,
-          ),
-        ],
+        ),
       ),
     ),
   );
 
   Widget _backgroundPage(CutoutStrings labels, bool busy) => LayoutBuilder(
     builder: (context, constraints) {
-      final wide = constraints.maxWidth >= 740;
-      final original = CutoutPreview(
-        title: labels.original,
-        bytes: _original,
-        height: wide ? 280 : 190,
-        hint: labels.originalHint,
-      );
-      final cutout = CutoutPreview(
-        title: labels.cutout,
-        bytes: _result,
-        height: wide ? 280 : 190,
-        hint: labels.cutoutHint,
-        transparent: true,
-      );
+      final showCutout = _result != null && !_compareOriginal;
       return ListView(
-        padding: const EdgeInsets.all(24),
-        children: [
-          Text(
-            labels.removeBackground,
-            style: Theme.of(context).textTheme.headlineMedium,
+        padding: EdgeInsets.symmetric(
+          horizontal: ((constraints.maxWidth - 850) / 2).clamp(
+            20.0,
+            double.infinity,
           ),
+          vertical: 20,
+        ),
+        children: [
+          if (_result != null)
+            Center(
+              child: SegmentedButton<bool>(
+                segments: [
+                  ButtonSegment(value: true, label: Text(labels.original)),
+                  ButtonSegment(value: false, label: Text(labels.cutout)),
+                ],
+                selected: {_compareOriginal},
+                onSelectionChanged: (v) =>
+                    setState(() => _compareOriginal = v.single),
+              ),
+            ),
           const SizedBox(height: 8),
-          Text(labels.backgroundHint),
+          CutoutPreview(
+            title: showCutout ? labels.cutout : labels.original,
+            bytes: showCutout ? _result : _original,
+            height: (constraints.maxHeight * .55).clamp(150.0, 460.0),
+            hint: labels.originalHint,
+            transparent: showCutout,
+          ),
           const SizedBox(height: 12),
           Wrap(
-            spacing: 10,
+            alignment: WrapAlignment.center,
+            crossAxisAlignment: WrapCrossAlignment.center,
+            spacing: 12,
             runSpacing: 8,
             children: [
               if (_result == null)
-                OutlinedButton(
+                FilledButton.icon(
+                  icon: const Icon(Icons.auto_fix_high_outlined),
                   onPressed: busy ? null : _remove,
-                  child: Text(labels.removeBackground),
+                  label: Text(labels.removeBackground),
                 )
               else ...[
                 OutlinedButton(
                   onPressed: busy ? null : () => setState(() => _result = null),
                   child: Text(labels.useOriginal),
                 ),
-                OutlinedButton(
+                TextButton.icon(
+                  icon: const Icon(Icons.download_outlined),
                   onPressed: busy ? null : _export,
-                  child: Text(labels.savePng),
+                  label: Text(labels.savePng),
                 ),
               ],
               if (!widget.isFigure)
@@ -462,20 +519,6 @@ class _CutoutScreenState extends State<CutoutScreen> {
                 ),
             ],
           ),
-          const SizedBox(height: 16),
-          if (wide)
-            Row(
-              children: [
-                Expanded(child: original),
-                const SizedBox(width: 16),
-                Expanded(child: cutout),
-              ],
-            )
-          else ...[
-            original,
-            const SizedBox(height: 12),
-            cutout,
-          ],
         ],
       );
     },
