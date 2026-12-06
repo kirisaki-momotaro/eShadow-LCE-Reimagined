@@ -11,6 +11,8 @@ import '../../l10n/video_editor_strings.dart';
 import '../recording/video_project.dart';
 import 'video_timeline.dart';
 
+enum _VideoFormat { mp4, avi }
+
 class VideoEditorScreen extends StatefulWidget {
   const VideoEditorScreen({
     super.key,
@@ -231,34 +233,87 @@ class _VideoEditorScreenState extends State<VideoEditorScreen> {
       ScaffoldMessenger.of(context)
           .showSnackBar(SnackBar(content: Text(message)));
 
+  Future<_VideoFormat?> _chooseFormat(VideoEditorStrings labels) {
+    var selected = _VideoFormat.mp4;
+    return showDialog<_VideoFormat>(
+      context: context,
+      builder: (context) => StatefulBuilder(
+        builder: (context, update) => AlertDialog(
+          title: Text(labels.export),
+          content: Column(
+            mainAxisSize: MainAxisSize.min,
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Text(labels.fileFormat),
+              const SizedBox(height: 8),
+              SegmentedButton<_VideoFormat>(
+                segments: [
+                  for (final format in _VideoFormat.values)
+                    ButtonSegment(
+                      value: format,
+                      label: Text(format.name.toUpperCase()),
+                    ),
+                ],
+                selected: {selected},
+                onSelectionChanged: (choices) =>
+                    update(() => selected = choices.single),
+              ),
+            ],
+          ),
+          actions: [
+            TextButton(
+              onPressed: () => Navigator.pop(context),
+              child: Text(labels.cancel),
+            ),
+            FilledButton(
+              onPressed: () => Navigator.pop(context, selected),
+              child: Text(labels.chooseFile),
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+
   Future<void> _export(VideoEditorStrings labels) async {
     setState(() {
       _pause();
       _busy = true;
-      _exporting = true;
     });
     try {
+      final format = await _chooseFormat(labels);
+      if (!mounted || format == null) return;
+      final extension = format.name;
       final location = await getSaveLocation(
-        suggestedName: 'eShadow.avi',
-        acceptedTypeGroups: const [
-          XTypeGroup(label: 'AVI', extensions: ['avi']),
+        suggestedName: 'eShadow.$extension',
+        acceptedTypeGroups: [
+          XTypeGroup(label: extension.toUpperCase(), extensions: [extension]),
         ],
       );
       if (!mounted || location == null) return;
-      final type = await FileSystemEntity.type(
-        location.path,
-        followLinks: false,
+      final basename = location.path.replaceFirst(
+        RegExp(r'\.(?:mp4|avi)$', caseSensitive: false),
+        '',
       );
+      final destination = '$basename.$extension';
+      final type = await FileSystemEntity.type(destination, followLinks: false);
+      if (!mounted) return;
       if (type != FileSystemEntityType.notFound) {
-        if (mounted) _message(labels.exportExists);
+        _message(labels.exportExists);
         return;
       }
-      if (!mounted) return;
-      await _project.exportTo(location.path);
+      setState(() => _exporting = true);
+      await _project.exportTo(destination);
       if (mounted) _message(labels.exported);
     } catch (error) {
       debugPrint('Could not export video: $error');
-      if (mounted) _message(labels.exportError);
+      if (mounted) {
+        _message(
+          error is ProcessException && error.errorCode == 2
+              ? labels.ffmpegMissing
+              : labels.exportError,
+        );
+      }
     } finally {
       if (mounted) {
         setState(() {

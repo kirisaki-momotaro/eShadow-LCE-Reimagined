@@ -9,6 +9,12 @@ class VideoEditorStrings {
   String get title => _text('Video editor', 'Επεξεργασία βίντεο');
   String get back => _text('Back to stage', 'Πίσω στη σκηνή');
   String get export => _text('Export video', 'Εξαγωγή βίντεο');
+  String get fileFormat => _text('File format', 'Μορφή αρχείου');
+  String get chooseFile => _text('Choose file', 'Επιλογή αρχείου');
+  String get ffmpegMissing => _text(
+    'FFmpeg is unavailable for MP4 export. You can export as AVI.',
+    'Το FFmpeg δεν είναι διαθέσιμο για εξαγωγή MP4. Μπορείς να κάνεις εξαγωγή σε AVI.',
+  );
   String get exporting => _text('Exporting…', 'Εξαγωγή…');
   String get exported => _text('Video saved.', 'Το βίντεο αποθηκεύτηκε.');
   String get exportError => _text(

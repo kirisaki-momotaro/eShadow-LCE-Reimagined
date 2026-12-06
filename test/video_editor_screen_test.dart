@@ -100,6 +100,57 @@ void main() {
       );
       await tester.pumpAndSettle();
       expect(tester.getBottomLeft(find.text('Split here')).dy, lessThan(720));
+      final external = await tester.runAsync(() async {
+        final directory = await Directory.systemTemp.createTemp(
+          'eshadow-export-ui',
+        );
+        addTearDown(() => directory.delete(recursive: true));
+        return File('${directory.path}/protected.mp4')
+            .writeAsString('Existing file');
+      });
+      const fileSelector = MethodChannel('plugins.flutter.io/file_selector');
+      final messenger = tester.binding.defaultBinaryMessenger;
+      final suggestedNames = <String>[];
+      messenger.setMockMethodCallHandler(fileSelector, (call) async {
+        final name = (call.arguments as Map)['suggestedName'] as String;
+        suggestedNames.add(name);
+        return name.endsWith('.mp4')
+            ? external!.path.replaceFirst('.mp4', '.AVI')
+            : null;
+      });
+      addTearDown(() => messenger.setMockMethodCallHandler(fileSelector, null));
+
+      await tester.tap(find.text('Export video'));
+      await tester.pumpAndSettle();
+      expect(find.text('MP4'), findsOneWidget);
+      await tester.tap(find.text('Choose file'));
+      await tester.pumpAndSettle();
+      final existing = find.text(
+        'A file already has that name. Choose a new name.',
+      );
+      for (
+        var attempt = 0;
+        existing.evaluate().isEmpty && attempt < 30;
+        attempt++
+      ) {
+        await tester.runAsync(
+          () => Future<void>.delayed(const Duration(milliseconds: 10)),
+        );
+        await tester.pump();
+      }
+      expect(existing, findsOneWidget);
+      expect(await tester.runAsync(external!.readAsString), 'Existing file');
+      expect(suggestedNames, ['eShadow.mp4']);
+      await tester.pumpAndSettle(const Duration(seconds: 5));
+
+      await tester.tap(find.text('Export video'));
+      await tester.pumpAndSettle();
+      await tester.tap(find.text('AVI'));
+      await tester.pump();
+      await tester.tap(find.text('Choose file'));
+      await tester.pumpAndSettle();
+      expect(suggestedNames, ['eShadow.mp4', 'eShadow.avi']);
+
       final first = find.byKey(const ValueKey('timeline-clip-0'));
       final second = find.byKey(const ValueKey('timeline-clip-1'));
       final handle = find.byKey(const ValueKey('trim-start'));
@@ -151,7 +202,7 @@ void main() {
       );
       await tester.tapAt(Offset(firstBeforeTrim + 24, gapRuler.center.dy));
       await tester.pumpAndSettle();
-      expect(find.text('0:00.10 / 0:02.00'), findsOneWidget);
+      expect(find.text('${videoTime(2)} / ${videoTime(40)}'), findsOneWidget);
       final splitAction = find.widgetWithText(OutlinedButton, 'Split here');
       expect(tester.widget<OutlinedButton>(splitAction).onPressed, isNull);
       await edit(() => tester.drag(handle, const Offset(-48, 0)));
