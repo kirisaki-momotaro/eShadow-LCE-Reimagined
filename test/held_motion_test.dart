@@ -82,4 +82,43 @@ void main() {
     expect(torso.body.worldPoint(pin).distanceTo(target), greaterThan(4));
     expect(stage.moving, isFalse);
   });
+  test('a small wobble leaves the puppet steady and a hand circle rolls the whole rig', () async {
+    final catalog = await Catalog.load();
+    final stage = StageController()..addFigure(catalog.byId('Karagkiozis')!);
+    addTearDown(stage.dispose);
+    final parts = stage.objects.single.parts;
+    final held = parts.last.body;
+    final center = Offset(held.position.x, held.position.y);
+    expect(stage.grab(1, center), isTrue);
+    for (int i = 0; i < 500; i++) {
+      stage.step();
+    }
+    final rest = [for (final p in parts) p.body.angle];
+    double wobble = 0;
+    for (int i = 0; i < 150; i++) {
+      stage.drag(1, center + Offset(0.018 * math.cos(i), 0.018 * math.sin(i)));
+      stage.step();
+      for (int p = 0; p < parts.length; p++) {
+        wobble = math.max(wobble, (parts[p].body.angle - rest[p]).abs());
+      }
+    }
+    final initial = [for (final p in parts) p.body.angle];
+    for (int i = 0; i <= 150; i++) {
+      final a = 2 * math.pi * i / 150;
+      stage.drag(
+        1,
+        center + Offset(1.2 * (math.cos(a) - 1), 1.2 * math.sin(a)),
+      );
+      stage.step();
+    }
+    final turns = [
+      for (int p = 0; p < parts.length; p++) parts[p].body.angle - initial[p],
+    ];
+    expect(wobble, lessThan(0.13));
+    expect(turns.every((t) => t > 4.5 && t < 7.3), isTrue);
+    for (int i = 0; i < 750; i++) {
+      stage.step();
+    }
+    expect(stage.moving, isFalse);
+  });
 }

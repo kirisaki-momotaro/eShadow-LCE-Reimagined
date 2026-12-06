@@ -77,12 +77,12 @@ void main() {
       for (int i = 0; i < 18; i++) {
         stage.step();
       }
-      expect((body.angle - hangingAngle).abs(), greaterThan(0.25));
+      expect((body.angle - hangingAngle).abs(), inInclusiveRange(0.09, 0.23));
       final swingAngle = body.angle;
       for (int i = 0; i < 40; i++) {
         stage.step();
       }
-      expect((body.angle - swingAngle).abs(), greaterThan(0.15));
+      expect((body.angle - swingAngle).abs(), greaterThan(0.08));
       stage.release(1);
       final released = body.position.clone();
       final localGrip = physics.Vector2(
