@@ -252,16 +252,16 @@ void main() {
     await manifest.writeAsString(jsonEncode(old));
     final legacy = await VideoProject.open(directory: storage);
     expect(legacy.clips.map((c) => (c.start, c.end, c.timelineStart)), [
-      (2, 8, 3),
-      (8, 30, 9),
+      (1, 7, 3),
+      (7, 30, 9),
     ]);
     expect(await legacy.frameAt(3), frames[1]);
     expect(await legacy.frameAt(9), frames[0]);
     expect(await legacy.frameAt(30), frames[4]);
     await legacy.append(second);
     final mixed = await VideoProject.open(directory: storage);
-    expect(mixed.clips.map((c) => c.timelineStart), [3, 9, 31]);
-    expect(await mixed.frameAt(31), frames[3]);
+    expect(mixed.clips.map((c) => c.timelineStart), [3, 9, 32]);
+    expect(await mixed.frameAt(32), frames[3]);
     expect(jsonDecode(await manifest.readAsString())['version'], 4);
     final exported = File('${root.path}/mixed.avi');
     await mixed.exportTo(exported.path);
@@ -271,10 +271,10 @@ void main() {
       StageRecorder.height,
       30,
     );
-    expect(avi.frameCount, 33);
+    expect(avi.frameCount, 34);
     final input = await exported.open();
     try {
-      for (var i = 0; i < 33; i++) {
+      for (var i = 0; i < 34; i++) {
         expect(await avi.readFrame(input, i), await mixed.frameAt(i));
       }
     } finally {
@@ -309,6 +309,7 @@ void main() {
       await manifest.writeAsString(jsonEncode(json));
       final migrated = await VideoProject.open(directory: storage);
       expect(migrated.clips, hasLength(6));
+      expect(migrated.frameCount, 9);
       for (var i = 1; i < 6; i++) {
         expect(
           migrated.clips[i].timelineStart,

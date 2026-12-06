@@ -1,6 +1,6 @@
 add_library(eshadow_jpeg SHARED recording_jpeg.cc)
 if(MSVC)
-  target_compile_options(eshadow_jpeg PRIVATE /O2)
+  target_compile_options(eshadow_jpeg PRIVATE "$<$<NOT:$<CONFIG:Debug>>:/O2>")
 else()
   target_compile_options(eshadow_jpeg PRIVATE -O3)
 endif()
