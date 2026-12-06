@@ -108,7 +108,7 @@ class StageInput {
     return null;
   }
 
-  void move(
+  bool move(
     StageController stage,
     PointerMoveEvent event,
     double scale,
@@ -117,7 +117,7 @@ class StageInput {
     final point = event.localPosition / scale;
     _rightChord(stage, event, point, opaqueAt);
     final contact = _contacts[event.pointer];
-    if (contact == null) return;
+    if (contact == null) return false;
 
     contact.travel += (point - contact.point).distance * scale;
     final pair = contact.tap;
@@ -149,6 +149,7 @@ class StageInput {
       stage.drag(event.pointer, point);
     }
     contact.point = point;
+    return contact.object?.item.isFigure == true && !contact.secondary;
   }
 
   void scroll(

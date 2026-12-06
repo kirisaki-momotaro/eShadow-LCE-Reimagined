@@ -158,8 +158,11 @@ class _StageViewState extends State<StageView>
             behavior: HitTestBehavior.opaque,
             onPointerDown: (e) =>
                 _input.down(widget.controller, e, scale, _opaqueAt),
-            onPointerMove: (e) =>
-                _input.move(widget.controller, e, scale, _opaqueAt),
+            onPointerMove: (e) {
+              if (_input.move(widget.controller, e, scale, _opaqueAt)) {
+                _redraw();
+              }
+            },
             onPointerUp: (e) =>
                 _input.up(widget.controller, e.pointer, timeStamp: e.timeStamp),
             onPointerCancel: (e) =>
