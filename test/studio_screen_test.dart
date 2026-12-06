@@ -46,7 +46,7 @@ void main() {
     addTearDown(() => messenger.setMockMethodCallHandler(channel, null));
 
     final stageState = tester.state(find.byType(StageView));
-    await tester.tap(find.text('Expand stage'));
+    await tester.tap(find.byTooltip('Expand stage'));
     await tester.pumpAndSettle();
     expect(find.text('Figures'), findsNothing);
     expect(find.text('Exit full screen'), findsOneWidget);
@@ -57,7 +57,7 @@ void main() {
     expect(presentationCalls, [true, false]);
 
     Future<void> chooseMore(String title) async {
-      await tester.tap(find.text('More'));
+      await tester.tap(find.byTooltip('More'));
       await tester.pumpAndSettle();
       await tester.tap(
         find.ancestor(

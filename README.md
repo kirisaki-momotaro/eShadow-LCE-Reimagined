@@ -8,9 +8,9 @@ Open **Figures** to choose puppets, or **Scenery** to choose a backdrop or prop 
 
 Hold any part of a puppet to let it hang and swing under gravity. When you release the last finger, the point you held stays pinned to the stage and the limbs swing down under their own weight. Grab the puppet again to move the pin. Different fingers can hold different figures or different limbs of the same puppet.
 
-Right-click scenery, or press and hold on touch, to **Pin** it in place or **Edit** it. The small editing panel follows the selected item. Click a figure or empty space to dismiss it. Use the minus, plus and rotation buttons, or scroll to resize and drag with the right mouse button to turn. Two fingers can pinch and twist. **More → Edit scenery** opens the same tools with the keyboard.
+Right-click scenery, or press and hold on touch, to **Pin** it in place or **Edit** it. The small editing panel follows the selected item. Click a figure or empty space to dismiss it. Use the minus, plus and rotation buttons, or scroll to resize and drag with the right mouse button to turn. Two fingers can pinch and twist. The ellipsis menu beside **Record** opens **Edit scenery** with the keyboard.
 
-Choose **Expand stage** for a presentation. Press **Escape** or use the on-screen exit control to return. The red recording dot pulses during a take. Stopping adds the recording to the end of the video.
+Use the expand icon beside **Record** for a presentation. Press **Escape** or use the on-screen exit control to return. The red recording dot pulses during a take. Stopping adds the recording to the end of the video.
 
 ### Edit a performance
 

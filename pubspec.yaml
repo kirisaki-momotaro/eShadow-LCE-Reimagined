@@ -44,3 +44,8 @@ flutter:
     - assets/catalog/Sceneries/MobileCreatedSceneries/
     - assets/catalog/Sceneries/ShadowTheater/
     - assets/catalog/Sceneries/xmass/
+  fonts:
+    - family: DejaVu Serif
+      fonts:
+        - asset: assets/brand/DejaVuSerif-Bold.ttf
+          weight: 700

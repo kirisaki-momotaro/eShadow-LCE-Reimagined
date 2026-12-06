@@ -189,9 +189,17 @@ class _StudioScreenState extends State<StudioScreen> {
       }, labels.recordingFailed);
 
   Widget _recordingControl(StudioStrings labels) {
+    final style = FilledButton.styleFrom(
+      shape: const StadiumBorder(),
+      backgroundColor: const Color(0xfff3e5bf),
+      foregroundColor: Theme.of(context).colorScheme.primary,
+      disabledBackgroundColor: const Color(0xff645b4b),
+      disabledForegroundColor: const Color(0xfff1e7d0),
+    );
     final busy = _recordingBusy || _recorder.isSaving;
     if (_recorder.isRecording) {
       return FilledButton.icon(
+        style: style,
         onPressed: busy ? null : () => _appendRecording(labels),
         icon: const RecordingDot(recording: true),
         label: Text(labels.stopRecording),
@@ -199,11 +207,13 @@ class _StudioScreenState extends State<StudioScreen> {
     }
     if (_recorder.hasUnsavedRecording) {
       return FilledButton(
+        style: style,
         onPressed: busy ? null : () => _appendRecording(labels),
         child: Text(labels.saveRecording),
       );
     }
     return FilledButton.icon(
+      style: style,
       icon: const RecordingDot(recording: false),
       onPressed: busy
           ? null
@@ -320,21 +330,8 @@ class _StudioScreenState extends State<StudioScreen> {
                 onPageChanged: _openPage,
                 onLanguageChanged: widget.onLanguageChanged,
               ),
-            if (_page == StudioPage.stage && !_presenting)
-              StageToolbar(
-                controller: _stage,
-                onClear: () => _clearStage(labels),
-                onExpand: () => _setPresentation(true),
-                onEdit: _editScenery,
-                recordingControl: _recordingControl(labels),
-                onDiscard: _recorder.hasUnsavedRecording && !_recordingBusy
-                    ? () => _discardRecording(labels)
-                    : null,
-                recordingStatus: _recorder.error == null
-                    ? null
-                    : labels.recordingFailed,
-              ),
             Expanded(
+              key: const ValueKey('studio-view'),
               child: _page == StudioPage.stage
                   ? CallbackShortcuts(
                       bindings: {
@@ -361,7 +358,9 @@ class _StudioScreenState extends State<StudioScreen> {
                                 ),
                               Padding(
                                 key: const ValueKey('stage-artwork'),
-                                padding: EdgeInsets.all(_presenting ? 0 : 16),
+                                padding: _presenting
+                                    ? EdgeInsets.zero
+                                    : const EdgeInsets.fromLTRB(16, 12, 16, 4),
                                 child: StageView(
                                   controller: _stage,
                                   recorder: _recorder,
@@ -450,6 +449,20 @@ class _StudioScreenState extends State<StudioScreen> {
                       },
                     ),
             ),
+            if (_page == StudioPage.stage && !_presenting)
+              StageToolbar(
+                controller: _stage,
+                onClear: () => _clearStage(labels),
+                onExpand: () => _setPresentation(true),
+                onEdit: _editScenery,
+                recordingControl: _recordingControl(labels),
+                onDiscard: _recorder.hasUnsavedRecording && !_recordingBusy
+                    ? () => _discardRecording(labels)
+                    : null,
+                recordingStatus: _recorder.error == null
+                    ? null
+                    : labels.recordingFailed,
+              ),
             if ((_page == StudioPage.figures || _page == StudioPage.scenery) &&
                 selected.isNotEmpty)
               DecoratedBox(
