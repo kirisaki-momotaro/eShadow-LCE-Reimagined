@@ -54,7 +54,7 @@ flowchart LR
 
 ![Stage with a selected item and its editing controls below navigation](docs/images/stage.webp)
 
-Drag a puppet by the head, hand, or another part. When you let go, it hangs from the point you held. On a touchscreen, different fingers can hold different puppets. Open **More → Stage layers** to change what appears in front or remove an item. Use **Expand stage** to perform full-screen and **Esc** to return.
+Drag a puppet by the head, hand, or another part. The point you grab follows your pointer while the other parts swing at their joints. When you let go, it hangs from the point you held. On a touchscreen, different fingers can hold different puppets. Open **More → Stage layers** to change what appears in front or remove an item. Use **Expand stage** to perform full-screen and **Esc** to return.
 
 **3. Record and edit.** Press **Record**, perform the scene, then stop. The saved-take confirmation keeps the stage in place, so you can start another take immediately. Open **Video editor**. Drag either edge of a take to trim it or drag its middle to move it. Place the playhead and choose **Split here** to cut. Gaps play as black frames. **Record another take** takes you back to the stage, and the next recording is appended to the project.
 
