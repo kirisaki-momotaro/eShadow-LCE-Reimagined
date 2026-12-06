@@ -48,6 +48,8 @@ class StageLayers extends StatelessWidget {
                             child: Image(
                               image: item.thumbnailProvider,
                               fit: BoxFit.contain,
+                              // Mipmap filtering blanks the dialog on some X11 GPUs.
+                              filterQuality: FilterQuality.low,
                             ),
                           ),
                           title: Text(
