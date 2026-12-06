@@ -539,14 +539,20 @@ class StageController extends ChangeNotifier {
     final joint = grip.joint;
     // Move the entire rig into the hand's reference frame immediately. Its
     // inertia from changes in hand velocity is applied on the physics tick.
-    final delta = _vector(target) - joint.anchorB;
+    _alignGrip(grip, target, wake: true);
+    joint.bodyA.setTransform(_vector(target), 0);
+    grip.travel += target - grip.target;
+  }
+
+  void _alignGrip(_Grip grip, Offset target, {bool wake = false}) {
+    final delta = _vector(target) - grip.joint.anchorB;
+    if (!wake && delta.length2 <= 1e-12) return;
+    // Translate the solved pose as a unit. Angles, velocities and hinge offsets stay intact.
     for (final part in grip.object.parts) {
       final body = part.body;
       body.setTransform(body.position + delta, body.angle);
-      body.setAwake(true);
+      if (wake) body.setAwake(true);
     }
-    joint.bodyA.setTransform(_vector(target), 0);
-    grip.travel += target - grip.target;
   }
 
   void _removeSupport(StageObject object) {
@@ -646,6 +652,9 @@ class StageController extends ChangeNotifier {
     }
     for (var i = 0; i < _substeps; i++) {
       _world.stepDt(stageTimeStep / _substeps);
+    }
+    for (final grip in _grabs.values) {
+      if (grip.joint is _PuppetHinge) _alignGrip(grip, grip.target);
     }
   }
 }
