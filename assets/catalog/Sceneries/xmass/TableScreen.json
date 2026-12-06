@@ -1,0 +1,7 @@
+{
+   "sceneryName":"TableScreen",
+   "scenerySpriteSheet":"TableScreen.png",
+   "sceneryPackPath":"xmass",
+   "pixelsPerUnit":300,
+   "fullScreenScenery":false
+}

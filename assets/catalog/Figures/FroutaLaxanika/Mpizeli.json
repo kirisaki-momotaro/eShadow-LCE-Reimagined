@@ -1,0 +1,25 @@
+{
+   "figureName":"Μπιζέλι",
+   "figureSpriteSheet":"Mpizeli_1024.png",
+   "figurePackPath":"FroutaLaxanika",
+   "pixelsPerUnit":400,
+   "figurePartList":[
+      {
+         "partName":"Up",
+         "partStartPoint":{
+            "x":408.0,
+            "y":453.0
+         },
+         "partSize":{
+            "x":162.0,
+            "y":127.0
+         },
+         "isControlled":true
+      }
+   ],
+   "jointList":[
+      {
+       
+      }
+   ]
+}

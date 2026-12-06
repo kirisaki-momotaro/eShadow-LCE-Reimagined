@@ -1,0 +1,46 @@
+{
+   "figureName":"WomanBlack",
+   "figureSpriteSheet":"WomanBlack.png",
+   "figurePackPath":"",
+   "pixelsPerUnit":500,
+   "figurePartList":[
+    {
+      "partName": "Down",
+      "partStartPoint": {
+        "x": 500,
+        "y": 100
+      },
+      "partSize": {
+        "x": 507,
+        "y": 744
+      },
+      "isControlled": false
+    },
+    {
+         "partName":"Up",
+         "partStartPoint":{
+            "x":0,
+            "y":0
+         },
+         "partSize":{
+            "x":456,
+            "y":851
+         },
+         "isControlled":true
+      }
+   ],
+   "jointList":[
+      {
+         "figurePart1":"Up",
+         "figurePart2":"Down",
+         "figurePart1Anchor":{
+            "x":200,
+            "y":775
+         },
+         "figurePart2Anchor":{
+            "x":690,
+            "y":240
+         }
+      }
+   ]
+}

@@ -1,0 +1,25 @@
+{
+   "figureName":"Φράουλα",
+   "figureSpriteSheet":"Fraoula_1024.png",
+   "figurePackPath":"FroutaLaxanika",
+   "pixelsPerUnit":300,
+   "figurePartList":[
+      {
+         "partName":"Up",
+         "partStartPoint":{
+            "x":435.0,
+            "y":356.0
+         },
+         "partSize":{
+            "x":200.0,
+            "y":290.0
+         },
+         "isControlled":true
+      }
+   ],
+   "jointList":[
+      {
+       
+      }
+   ]
+}

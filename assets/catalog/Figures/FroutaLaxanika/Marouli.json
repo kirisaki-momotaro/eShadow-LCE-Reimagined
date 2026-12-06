@@ -1,0 +1,25 @@
+{
+   "figureName":"Μαρούλι",
+   "figureSpriteSheet":"Marouli_1024.png",
+   "figurePackPath":"FroutaLaxanika",
+   "pixelsPerUnit":600,
+   "figurePartList":[
+      {
+         "partName":"Up",
+         "partStartPoint":{
+            "x":278.0,
+            "y":279.0
+         },
+         "partSize":{
+            "x":517.0,
+            "y":570.0
+         },
+         "isControlled":true
+      }
+   ],
+   "jointList":[
+      {
+       
+      }
+   ]
+}

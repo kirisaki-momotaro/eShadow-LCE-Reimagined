@@ -1,0 +1,25 @@
+{
+   "figureName":"Μήλο",
+   "figureSpriteSheet":"Milo_1024.png",
+   "figurePackPath":"FroutaLaxanika",
+   "pixelsPerUnit":400,
+   "figurePartList":[
+      {
+         "partName":"Up",
+         "partStartPoint":{
+            "x":336.0,
+            "y":295.0
+         },
+         "partSize":{
+            "x":337.0,
+            "y":445.0
+         },
+         "isControlled":true
+      }
+   ],
+   "jointList":[
+      {
+       
+      }
+   ]
+}

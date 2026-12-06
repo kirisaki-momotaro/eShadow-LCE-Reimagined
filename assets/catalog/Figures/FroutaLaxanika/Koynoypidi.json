@@ -1,0 +1,25 @@
+{
+   "figureName":"Κουνουπίδι",
+   "figureSpriteSheet":"Koynoypidi_1024.png",
+   "figurePackPath":"FroutaLaxanika",
+   "pixelsPerUnit":500,
+   "figurePartList":[
+      {
+         "partName":"Up",
+         "partStartPoint":{
+            "x":306.0,
+            "y":330.0
+         },
+         "partSize":{
+            "x":376.0,
+            "y":414.0
+         },
+         "isControlled":true
+      }
+   ],
+   "jointList":[
+      {
+       
+      }
+   ]
+}

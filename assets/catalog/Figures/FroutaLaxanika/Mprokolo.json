@@ -1,0 +1,25 @@
+{
+   "figureName":"Μπρόκολο",
+   "figureSpriteSheet":"Mprokolo_1024.png",
+   "figurePackPath":"FroutaLaxanika",
+   "pixelsPerUnit":400,
+   "figurePartList":[
+      {
+         "partName":"Up",
+         "partStartPoint":{
+            "x":316.0,
+            "y":286.0
+         },
+         "partSize":{
+            "x":430.0,
+            "y":550.0
+         },
+         "isControlled":true
+      }
+   ],
+   "jointList":[
+      {
+       
+      }
+   ]
+}

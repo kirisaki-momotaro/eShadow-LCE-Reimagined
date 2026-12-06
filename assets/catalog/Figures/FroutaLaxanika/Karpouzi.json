@@ -1,0 +1,25 @@
+{
+   "figureName":"Καρπούζι",
+   "figureSpriteSheet":"Karpouzi_1024.png",
+   "figurePackPath":"FroutaLaxanika",
+   "pixelsPerUnit":500,
+   "figurePartList":[
+      {
+         "partName":"Up",
+         "partStartPoint":{
+            "x":160.0,
+            "y":228.0
+         },
+         "partSize":{
+            "x":756.0,
+            "y":539.0
+         },
+         "isControlled":true
+      }
+   ],
+   "jointList":[
+      {
+       
+      }
+   ]
+}

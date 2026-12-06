@@ -1,0 +1,25 @@
+{
+   "figureName":"Ξυλοκόπος",
+   "figureSpriteSheet":"Xylokopos_1024.png",
+   "figurePackPath":"FroutaLaxanika",
+   "pixelsPerUnit":400,
+   "figurePartList":[
+      {
+         "partName":"Up",
+         "partStartPoint":{
+            "x":240.0,
+            "y":136.0
+         },
+         "partSize":{
+            "x":481.0,
+            "y":757.0
+         },
+         "isControlled":true
+      }
+   ],
+   "jointList":[
+      {
+       
+      }
+   ]
+}

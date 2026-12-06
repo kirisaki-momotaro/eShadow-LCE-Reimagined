@@ -1,0 +1,555 @@
+{
+  "figures": [
+    {
+      "id": "Karagkiozis",
+      "nameEn": "Karagiozis",
+      "nameEl": "Καραγκιόζης",
+      "definition": "Figures/ShadowTheater/Karagkiozis.json",
+      "thumbnail": "Figures/ShadowTheater/Karagkiozis_Thumb.png",
+      "width": 1024,
+      "height": 1024
+    },
+    {
+      "id": "AretousaID",
+      "nameEn": "Aretousa",
+      "nameEl": "Αρετούσα",
+      "definition": "Figures/Erotokritos/Aretousa.json",
+      "thumbnail": "Figures/Erotokritos/Aretousa_Thumb.png",
+      "width": 1024,
+      "height": 1024
+    },
+    {
+      "id": "Erotokritos_musicID",
+      "nameEn": "Erotokritos 1",
+      "nameEl": "Ερωτόκριτος 1",
+      "definition": "Figures/Erotokritos/Erotokritos_music.json",
+      "thumbnail": "Figures/Erotokritos/Erotokritos_music_Thumb.png",
+      "width": 1024,
+      "height": 1024
+    },
+    {
+      "id": "Erotokritos_swordID",
+      "nameEn": "Erotokritos 2",
+      "nameEl": "Ερωτόκριτος 2",
+      "definition": "Figures/Erotokritos/Erotokritos_sword.json",
+      "thumbnail": "Figures/Erotokritos/Erotokritos_sword_Thumb.png",
+      "width": 1024,
+      "height": 1024
+    },
+    {
+      "id": "Erotokritos_paintedID",
+      "nameEn": "Erotokritos 3",
+      "nameEl": "Ερωτόκριτος 3",
+      "definition": "Figures/Erotokritos/Erotokritos_painted.json",
+      "thumbnail": "Figures/Erotokritos/Erotokritos_painted_Thumb.png",
+      "width": 1024,
+      "height": 1024
+    },
+    {
+      "id": "ArtemisID",
+      "nameEn": "Artemis",
+      "nameEl": "Άρτεμις",
+      "definition": "Figures/Erotokritos/Artemis.json",
+      "thumbnail": "Figures/Erotokritos/Artemis_Thumb.png",
+      "width": 1024,
+      "height": 1024
+    },
+    {
+      "id": "NenaID",
+      "nameEn": "Nena",
+      "nameEl": "Νένα",
+      "definition": "Figures/Erotokritos/Nena.json",
+      "thumbnail": "Figures/Erotokritos/Nena_Thumb.png",
+      "width": 1024,
+      "height": 1024
+    },
+    {
+      "id": "Hraklis_SwordID",
+      "nameEn": "Heracles",
+      "nameEl": "Ηρακλής",
+      "definition": "Figures/Erotokritos/Hraklis_Sword.json",
+      "thumbnail": "Figures/Erotokritos/Hraklis_Sword_Thumb.png",
+      "width": 1024,
+      "height": 1024
+    },
+    {
+      "id": "PezostratosID",
+      "nameEn": "Pezostratos",
+      "nameEl": "Πεζόστρατος",
+      "definition": "Figures/Erotokritos/Pezostratos.json",
+      "thumbnail": "Figures/Erotokritos/Pezostratos_Thumb.png",
+      "width": 1024,
+      "height": 1024
+    },
+    {
+      "id": "XaridimosID",
+      "nameEn": "Charidimos",
+      "nameEl": "Χαρίδημος",
+      "definition": "Figures/Erotokritos/Xaridimos.json",
+      "thumbnail": "Figures/Erotokritos/Xaridimos_Thumb.png",
+      "width": 1024,
+      "height": 1024
+    },
+    {
+      "id": "Stratiotis_1ID",
+      "nameEn": "Soldier 1",
+      "nameEl": "Στρατιώτης 1",
+      "definition": "Figures/Erotokritos/Stratiotis_1.json",
+      "thumbnail": "Figures/Erotokritos/Stratiotis_1_Thumb.png",
+      "width": 1024,
+      "height": 1024
+    },
+    {
+      "id": "Stratiotis_2ID",
+      "nameEn": "Soldier 2",
+      "nameEl": "Στρατιώτης 2",
+      "definition": "Figures/Erotokritos/Stratiotis_2.json",
+      "thumbnail": "Figures/Erotokritos/Stratiotis_2_Thumb.png",
+      "width": 1024,
+      "height": 1024
+    },
+    {
+      "id": "Stratiotis_3ID",
+      "nameEn": "Soldier 3",
+      "nameEl": "Στρατιώτης 3",
+      "definition": "Figures/Erotokritos/Stratiotis_3.json",
+      "thumbnail": "Figures/Erotokritos/Stratiotis_3_Thumb.png",
+      "width": 1024,
+      "height": 1024
+    },
+    {
+      "id": "ErofiliID_1",
+      "nameEn": "Erofili",
+      "nameEl": "Ερωφίλη",
+      "definition": "Figures/Erofili/Erofili.json",
+      "thumbnail": "Figures/Erofili/Erofili_Thumb.png",
+      "width": 1024,
+      "height": 1024
+    },
+    {
+      "id": "Karpoforos",
+      "nameEn": "Karpoforos",
+      "nameEl": "Καρποφόρος",
+      "definition": "Figures/Erofili/Karpoforos.json",
+      "thumbnail": "Figures/Erofili/Karpoforos_Thumb.png",
+      "width": 1024,
+      "height": 1024
+    },
+    {
+      "id": "Morfonios",
+      "nameEn": "Morfonios",
+      "nameEl": "Μορφονιός",
+      "definition": "Figures/ShadowTheater/Morfonios.json",
+      "thumbnail": "Figures/ShadowTheater/Morfonios_Thumb.png",
+      "width": 1024,
+      "height": 1024
+    },
+    {
+      "id": "MparmpaGiorgos",
+      "nameEn": "Barba Giorgos",
+      "nameEl": "Μπάρμπα Γιώργος",
+      "definition": "Figures/ShadowTheater/MparmpaGiorgos.json",
+      "thumbnail": "Figures/ShadowTheater/MparmpaGiorgos_Thumb.png",
+      "width": 1024,
+      "height": 1024
+    },
+    {
+      "id": "Nionios",
+      "nameEn": "Nionios",
+      "nameEl": "Νιόνιος",
+      "definition": "Figures/ShadowTheater/Nionios.json",
+      "thumbnail": "Figures/ShadowTheater/Nionios_Thumb.png",
+      "width": 1024,
+      "height": 1024
+    },
+    {
+      "id": "Pasas",
+      "nameEn": "Pasha",
+      "nameEl": "Πασάς",
+      "definition": "Figures/ShadowTheater/Pasas.json",
+      "thumbnail": "Figures/ShadowTheater/Pasas_Thumb.png",
+      "width": 1024,
+      "height": 1024
+    },
+    {
+      "id": "Veziropoula",
+      "nameEn": "Veziropoula",
+      "nameEl": "Βεζυροπούλα",
+      "definition": "Figures/ShadowTheater/Veziropoula.json",
+      "thumbnail": "Figures/ShadowTheater/Veziropoula_Thumb.png",
+      "width": 1024,
+      "height": 1024
+    },
+    {
+      "id": "Xatziavatis",
+      "nameEn": "Hatziavatis",
+      "nameEl": "Χατζιαβάτης",
+      "definition": "Figures/ShadowTheater/Xatziavatis.json",
+      "thumbnail": "Figures/ShadowTheater/Xatziavatis_Thumb.png",
+      "width": 1024,
+      "height": 1024
+    },
+    {
+      "id": "Train_cutID",
+      "nameEn": "Train",
+      "nameEl": "Τρένο",
+      "definition": "Figures/Train_cut.json",
+      "thumbnail": "Figures/Train_cut_Preview.png",
+      "width": 1024,
+      "height": 1024
+    },
+    {
+      "id": "WomanBlackID",
+      "nameEn": "Woman in Black",
+      "nameEl": "Γυναίκα με μαύρα",
+      "definition": "Figures/WomanBlack.json",
+      "thumbnail": "Figures/WomanBlack_Preview.png",
+      "width": 1024,
+      "height": 1024
+    },
+    {
+      "id": "Fraoula",
+      "nameEn": "Strawberry",
+      "nameEl": "Φράουλα",
+      "definition": "Figures/FroutaLaxanika/Fraoula.json",
+      "thumbnail": "Figures/FroutaLaxanika/Fraoula_1024_Preview.png",
+      "width": 1024,
+      "height": 1024
+    },
+    {
+      "id": "Karpouzi",
+      "nameEn": "Watermelon",
+      "nameEl": "Καρπούζι",
+      "definition": "Figures/FroutaLaxanika/Karpouzi.json",
+      "thumbnail": "Figures/FroutaLaxanika/Karpouzi_1024_Preview.png",
+      "width": 1024,
+      "height": 1024
+    },
+    {
+      "id": "Koynoypidi",
+      "nameEn": "Cauliflower",
+      "nameEl": "Κουνουπίδι",
+      "definition": "Figures/FroutaLaxanika/Koynoypidi.json",
+      "thumbnail": "Figures/FroutaLaxanika/Koynoypidi_1024_Preview.png",
+      "width": 1024,
+      "height": 1024
+    },
+    {
+      "id": "Marouli",
+      "nameEn": "Lettuce",
+      "nameEl": "Μαρούλι",
+      "definition": "Figures/FroutaLaxanika/Marouli.json",
+      "thumbnail": "Figures/FroutaLaxanika/Marouli_1024_Preview.png",
+      "width": 1024,
+      "height": 1024
+    },
+    {
+      "id": "Melitzana",
+      "nameEn": "Eggplant",
+      "nameEl": "Μελιτζάνα",
+      "definition": "Figures/FroutaLaxanika/Melitzana.json",
+      "thumbnail": "Figures/FroutaLaxanika/Melitzana_1024_Preview.png",
+      "width": 1024,
+      "height": 1024
+    },
+    {
+      "id": "Milo",
+      "nameEn": "Apple",
+      "nameEl": "Μήλο",
+      "definition": "Figures/FroutaLaxanika/Milo.json",
+      "thumbnail": "Figures/FroutaLaxanika/Milo_1024_Preview.png",
+      "width": 1024,
+      "height": 1024
+    },
+    {
+      "id": "Mpanana",
+      "nameEn": "Banana",
+      "nameEl": "Μπανάνα",
+      "definition": "Figures/FroutaLaxanika/Mpanana.json",
+      "thumbnail": "Figures/FroutaLaxanika/Mpanana_1024_Preview.png",
+      "width": 1024,
+      "height": 1024
+    },
+    {
+      "id": "Mpizeli",
+      "nameEn": "Pea",
+      "nameEl": "Μπιζέλι",
+      "definition": "Figures/FroutaLaxanika/Mpizeli.json",
+      "thumbnail": "Figures/FroutaLaxanika/Mpizeli_1024_Preview.png",
+      "width": 1024,
+      "height": 1024
+    },
+    {
+      "id": "Mprokolo",
+      "nameEn": "Broccoli",
+      "nameEl": "Μπρόκολο",
+      "definition": "Figures/FroutaLaxanika/Mprokolo.json",
+      "thumbnail": "Figures/FroutaLaxanika/Mprokolo_1024_Preview.png",
+      "width": 1024,
+      "height": 1024
+    },
+    {
+      "id": "Piperia",
+      "nameEn": "Pepper",
+      "nameEl": "Πιπεριά",
+      "definition": "Figures/FroutaLaxanika/Piperia.json",
+      "thumbnail": "Figures/FroutaLaxanika/Piperia_1024_Preview.png",
+      "width": 1024,
+      "height": 1024
+    },
+    {
+      "id": "Xylokopos",
+      "nameEn": "Woodcutter",
+      "nameEl": "Ξυλοκόπος",
+      "definition": "Figures/FroutaLaxanika/Xylokopos.json",
+      "thumbnail": "Figures/FroutaLaxanika/Xylokopos_1024_Preview.png",
+      "width": 1024,
+      "height": 1024
+    },
+    {
+      "id": "47d88f72-1c11-4ab9-962a-9dd094d1a1f0",
+      "nameEn": "Athena",
+      "nameEl": "Αθηνά",
+      "definition": "Figures/MobileCreatedFigures/47d88f72-1c11-4ab9-962a-9dd094d1a1f0.json",
+      "thumbnail": "Figures/MobileCreatedFigures/47d88f72-1c11-4ab9-962a-9dd094d1a1f0_Thumb.png",
+      "width": 1565,
+      "height": 1005
+    },
+    {
+      "id": "97edd730-1671-4bcf-b5ed-e36ab97726c2",
+      "nameEn": "Apollo",
+      "nameEl": "Απόλλων",
+      "definition": "Figures/MobileCreatedFigures/97edd730-1671-4bcf-b5ed-e36ab97726c2.json",
+      "thumbnail": "Figures/MobileCreatedFigures/97edd730-1671-4bcf-b5ed-e36ab97726c2_Thumb.png",
+      "width": 2286,
+      "height": 970
+    },
+    {
+      "id": "b6611a10-65e7-447d-8481-ade737224d88",
+      "nameEn": "Artemis",
+      "nameEl": "Άρτεμις",
+      "definition": "Figures/MobileCreatedFigures/b6611a10-65e7-447d-8481-ade737224d88.json",
+      "thumbnail": "Figures/MobileCreatedFigures/b6611a10-65e7-447d-8481-ade737224d88_Thumb.png",
+      "width": 1366,
+      "height": 1134
+    },
+    {
+      "id": "e9b8362f-e325-4a9a-a244-02176f7a29eb",
+      "nameEn": "Aphrodite",
+      "nameEl": "Αφροδίτη",
+      "definition": "Figures/MobileCreatedFigures/e9b8362f-e325-4a9a-a244-02176f7a29eb.json",
+      "thumbnail": "Figures/MobileCreatedFigures/e9b8362f-e325-4a9a-a244-02176f7a29eb_Thumb.png",
+      "width": 1065,
+      "height": 734
+    },
+    {
+      "id": "e5162083-152d-43d3-9ae3-13ce9d206126",
+      "nameEn": "Zeus",
+      "nameEl": "Δίας",
+      "definition": "Figures/MobileCreatedFigures/e5162083-152d-43d3-9ae3-13ce9d206126.json",
+      "thumbnail": "Figures/MobileCreatedFigures/e5162083-152d-43d3-9ae3-13ce9d206126_Thumb.png",
+      "width": 1478,
+      "height": 1124
+    },
+    {
+      "id": "45746cc7-6356-484f-856c-bea7434aa8a3",
+      "nameEn": "Hermes",
+      "nameEl": "Ερμής",
+      "definition": "Figures/MobileCreatedFigures/45746cc7-6356-484f-856c-bea7434aa8a3.json",
+      "thumbnail": "Figures/MobileCreatedFigures/45746cc7-6356-484f-856c-bea7434aa8a3_Thumb.png",
+      "width": 2190,
+      "height": 1040
+    },
+    {
+      "id": "e758f694-17b6-44a8-b76e-835e4a206657",
+      "nameEn": "Hestia",
+      "nameEl": "Εστία",
+      "definition": "Figures/MobileCreatedFigures/e758f694-17b6-44a8-b76e-835e4a206657.json",
+      "thumbnail": "Figures/MobileCreatedFigures/e758f694-17b6-44a8-b76e-835e4a206657_Thumb.png",
+      "width": 1462,
+      "height": 1037
+    },
+    {
+      "id": "08c1f534-75cb-4d6e-a85f-ef7a15f1912c",
+      "nameEn": "Hera",
+      "nameEl": "Ήρα",
+      "definition": "Figures/MobileCreatedFigures/08c1f534-75cb-4d6e-a85f-ef7a15f1912c.json",
+      "thumbnail": "Figures/MobileCreatedFigures/08c1f534-75cb-4d6e-a85f-ef7a15f1912c_Thumb.png",
+      "width": 1560,
+      "height": 1040
+    },
+    {
+      "id": "802654a1-eb9b-469e-8f1b-e3ecf02ad7e9",
+      "nameEn": "Demeter",
+      "nameEl": "Δήμητρα",
+      "definition": "Figures/MobileCreatedFigures/802654a1-eb9b-469e-8f1b-e3ecf02ad7e9.json",
+      "thumbnail": "Figures/MobileCreatedFigures/802654a1-eb9b-469e-8f1b-e3ecf02ad7e9_Thumb.png",
+      "width": 1558,
+      "height": 1002
+    },
+    {
+      "id": "5f2818b1-7998-4420-beb3-e47e38d16f0d",
+      "nameEn": "Ares",
+      "nameEl": "Άρης",
+      "definition": "Figures/MobileCreatedFigures/5f2818b1-7998-4420-beb3-e47e38d16f0d.json",
+      "thumbnail": "Figures/MobileCreatedFigures/5f2818b1-7998-4420-beb3-e47e38d16f0d_Thumb.png",
+      "width": 2070,
+      "height": 821
+    },
+    {
+      "id": "6fc50785-093f-4085-ae63-de85527316ea",
+      "nameEn": "Poseidon",
+      "nameEl": "Ποσειδώνας",
+      "definition": "Figures/MobileCreatedFigures/6fc50785-093f-4085-ae63-de85527316ea.json",
+      "thumbnail": "Figures/MobileCreatedFigures/6fc50785-093f-4085-ae63-de85527316ea_Thumb.png",
+      "width": 1697,
+      "height": 1175
+    },
+    {
+      "id": "BattleOfCreteOfficer2",
+      "nameEn": "Officer Erimos 2",
+      "nameEl": "Αξιωματικός Έρημος 2",
+      "definition": "Figures/MaxiKritis/Αξιωματικός Έρημος 2.json",
+      "thumbnail": "Figures/MaxiKritis/Αξιωματικός Έρημος 2_Preview.png",
+      "width": 1000,
+      "height": 750
+    },
+    {
+      "id": "BattleOfCreteOfficer",
+      "nameEn": "Officer Erimos",
+      "nameEl": "Αξιωματικός Έρημος",
+      "definition": "Figures/MaxiKritis/Αξιωματικός Έρημος.json",
+      "thumbnail": "Figures/MaxiKritis/Αξιωματικός Έρημος_Preview.png",
+      "width": 1000,
+      "height": 750
+    },
+    {
+      "id": "Geromanolis",
+      "nameEn": "Geromanolis",
+      "nameEl": "Γερομανώλης",
+      "definition": "Figures/MaxiKritis/Γερομανώλης.json",
+      "thumbnail": "Figures/MaxiKritis/Γερομανώλης_Preview.png",
+      "width": 1000,
+      "height": 1000
+    },
+    {
+      "id": "GermanCommander",
+      "nameEn": "German Commander",
+      "nameEl": "Γερμανός διοικητής",
+      "definition": "Figures/MaxiKritis/ΔιοικητηςΓερμανος.json",
+      "thumbnail": "Figures/MaxiKritis/ΔιοικητηςΓερμανος_Preview.png",
+      "width": 1000,
+      "height": 750
+    }
+  ],
+  "sceneries": [
+    {
+      "id": "KalyvaKaragkiozi_1",
+      "nameEn": "Karagiozis’s Hut",
+      "nameEl": "Καλύβα Καραγκιόζη",
+      "definition": "Sceneries/ShadowTheater/KalyvaKaragkiozi.json",
+      "thumbnail": "Sceneries/ShadowTheater/KalyvaKaragkiozi.png",
+      "width": 1024,
+      "height": 1024
+    },
+    {
+      "id": "Factory_1",
+      "nameEn": "Factory",
+      "nameEl": "Εργοστάσιο",
+      "definition": "Sceneries/Factory.json",
+      "thumbnail": "Sceneries/Factory.png",
+      "width": 1024,
+      "height": 1024
+    },
+    {
+      "id": "TableScreen",
+      "nameEn": "Table",
+      "nameEl": "Τραπέζι",
+      "definition": "Sceneries/xmass/TableScreen.json",
+      "thumbnail": "Sceneries/xmass/TableScreen.png",
+      "width": 1024,
+      "height": 1024
+    },
+    {
+      "id": "fdf9d30c-a07d-418a-9958-39fab10a5739",
+      "nameEn": "Water Spring",
+      "nameEl": "Πηγή νερού",
+      "definition": "Sceneries/MobileCreatedSceneries/fdf9d30c-a07d-418a-9958-39fab10a5739.json",
+      "thumbnail": "Sceneries/MobileCreatedSceneries/fdf9d30c-a07d-418a-9958-39fab10a5739_Thumb.png",
+      "width": 1024,
+      "height": 1820
+    },
+    {
+      "id": "fa0126e5-f19f-49a2-9204-6ec8a78ce662",
+      "nameEn": "Olive Tree",
+      "nameEl": "Ελιά",
+      "definition": "Sceneries/MobileCreatedSceneries/fa0126e5-f19f-49a2-9204-6ec8a78ce662.json",
+      "thumbnail": "Sceneries/MobileCreatedSceneries/fa0126e5-f19f-49a2-9204-6ec8a78ce662_Thumb.png",
+      "width": 1024,
+      "height": 1024
+    },
+    {
+      "id": "Tree1",
+      "nameEn": "Tree 1",
+      "nameEl": "Δέντρο 1",
+      "definition": "Sceneries/FroutaLaxanika/Dentro_1.json",
+      "thumbnail": "Sceneries/FroutaLaxanika/Dentro_1_1024.png",
+      "width": 1024,
+      "height": 1024
+    },
+    {
+      "id": "Tree2",
+      "nameEn": "Tree 2",
+      "nameEl": "Δέντρο 2",
+      "definition": "Sceneries/FroutaLaxanika/Dentro_2.json",
+      "thumbnail": "Sceneries/FroutaLaxanika/Dentro_2_1024.png",
+      "width": 1024,
+      "height": 1024
+    },
+    {
+      "id": "StageBackdrop",
+      "nameEn": "Stage Backdrop",
+      "nameEl": "Σκηνικό παράστασης",
+      "definition": "Sceneries/sceneryParastasi.json",
+      "thumbnail": "Sceneries/sceneryParastasi.png",
+      "width": 1024,
+      "height": 1024
+    },
+    {
+      "id": "CreteCommandatur",
+      "nameEn": "Command Post",
+      "nameEl": "Διοικητήριο",
+      "definition": "Sceneries/MaxiKritis/Commandatur.json",
+      "thumbnail": "Sceneries/MaxiKritis/Commandatur.png",
+      "width": 564,
+      "height": 1080
+    },
+    {
+      "id": "CreteForest",
+      "nameEn": "Forest",
+      "nameEl": "Δάσος",
+      "definition": "Sceneries/MaxiKritis/Δάσος.json",
+      "thumbnail": "Sceneries/MaxiKritis/Δάσος.png",
+      "width": 451,
+      "height": 1080
+    },
+    {
+      "id": "CreteMonastery",
+      "nameEn": "Monastery",
+      "nameEl": "Μοναστήρι",
+      "definition": "Sceneries/MaxiKritis/Μοναστήρι.json",
+      "thumbnail": "Sceneries/MaxiKritis/Μοναστήρι.png",
+      "width": 489,
+      "height": 1080
+    },
+    {
+      "id": "CreteHouse",
+      "nameEn": "House",
+      "nameEl": "Σπίτι",
+      "definition": "Sceneries/MaxiKritis/Σπίτι.json",
+      "thumbnail": "Sceneries/MaxiKritis/Σπίτι.png",
+      "width": 482,
+      "height": 1080
+    }
+  ]
+}

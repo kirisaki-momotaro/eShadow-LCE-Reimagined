@@ -1,0 +1,25 @@
+{
+   "figureName":"Μπανάνα",
+   "figureSpriteSheet":"Mpanana_1024.png",
+   "figurePackPath":"FroutaLaxanika",
+   "pixelsPerUnit":400,
+   "figurePartList":[
+      {
+         "partName":"Up",
+         "partStartPoint":{
+            "x":315.0,
+            "y":142.0
+         },
+         "partSize":{
+            "x":252.0,
+            "y":682.0
+         },
+         "isControlled":true
+      }
+   ],
+   "jointList":[
+      {
+       
+      }
+   ]
+}
