@@ -1,0 +1,145 @@
+import 'package:eshadow/app.dart';
+import 'package:eshadow/features/stage/stage_view.dart';
+import 'package:flutter/services.dart';
+import 'package:flutter/widgets.dart';
+import 'package:flutter_test/flutter_test.dart';
+import 'package:material_ui/material_ui.dart'
+    show CheckedPopupMenuItem, IconButton, PopupMenuItem;
+
+void main() {
+  testWidgets('Picks a figure and scenery across tabs and opens the stage', (
+    tester,
+  ) async {
+    await tester.binding.setSurfaceSize(const Size(1280, 800));
+    addTearDown(() => tester.binding.setSurfaceSize(null));
+    await tester.pumpWidget(const EShadowApp());
+    await tester.pumpAndSettle();
+
+    await tester.tap(find.text('Aretousa'));
+    await tester.pumpAndSettle();
+    expect(find.text('1 selected'), findsOneWidget);
+    expect(find.text('Create a figure'), findsOneWidget);
+
+    await tester.binding.setSurfaceSize(const Size(700, 900));
+    await tester.tap(find.text('Scenery'));
+    await tester.pumpAndSettle();
+    expect(find.text('Create scenery'), findsOneWidget);
+
+    await tester.tap(find.text('Karagiozis’s Hut'));
+    await tester.pumpAndSettle();
+    expect(find.text('2 selected'), findsOneWidget);
+
+    await tester.tap(find.text('Play'));
+    await tester.pumpAndSettle();
+    final stage = tester.widget<StageView>(find.byType(StageView));
+    expect(stage.controller.items.map((item) => item.nameEn), [
+      'Karagiozis’s Hut',
+      'Aretousa',
+    ]);
+    final presentationCalls = <bool>[];
+    final messenger = tester.binding.defaultBinaryMessenger;
+    const channel = MethodChannel('eshadow/presentation');
+    messenger.setMockMethodCallHandler(channel, (call) async {
+      presentationCalls.add(call.arguments as bool);
+      return null;
+    });
+    addTearDown(() => messenger.setMockMethodCallHandler(channel, null));
+
+    final stageState = tester.state(find.byType(StageView));
+    await tester.tap(find.text('Expand stage'));
+    await tester.pumpAndSettle();
+    expect(find.text('Figures'), findsNothing);
+    expect(find.text('Exit full screen'), findsOneWidget);
+    expect(tester.state(find.byType(StageView)), same(stageState));
+    await tester.sendKeyEvent(LogicalKeyboardKey.escape);
+    await tester.pumpAndSettle();
+    expect(find.text('Figures'), findsOneWidget);
+    expect(presentationCalls, [true, false]);
+
+    Future<void> chooseMore(String title) async {
+      await tester.tap(find.text('More'));
+      await tester.pumpAndSettle();
+      await tester.tap(
+        find.ancestor(
+          of: find.text(title),
+          matching: find.byWidgetPredicate((widget) => widget is PopupMenuItem),
+        ),
+      );
+      await tester.pumpAndSettle();
+    }
+
+    expect(find.byTooltip('Larger'), findsNothing);
+    await chooseMore('Edit scenery');
+
+    final larger = find.byWidgetPredicate(
+      (widget) => widget is IconButton && widget.tooltip == 'Larger',
+    );
+    expect(tester.widget<IconButton>(larger).onPressed, isNull);
+    await tester.tap(find.text('Select scenery'));
+    await tester.pumpAndSettle();
+    await tester.tap(
+      find.ancestor(
+        of: find.text('Karagiozis’s Hut'),
+        matching: find.byWidgetPredicate(
+          (widget) => widget is CheckedPopupMenuItem,
+        ),
+      ),
+    );
+    await tester.pumpAndSettle();
+    expect(stage.controller.selectedProp?.item.nameEn, 'Karagiozis’s Hut');
+    await tester.tap(larger);
+    await tester.tap(find.byTooltip('Turn right'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.byTooltip('Pin'));
+    await tester.pumpAndSettle();
+    expect(stage.controller.selectedSceneryPinned, isTrue);
+    expect(tester.widget<IconButton>(larger).onPressed, isNull);
+    await tester.tap(find.byTooltip('Unpin'));
+    await tester.pumpAndSettle();
+    expect(stage.controller.selectedSceneryPinned, isFalse);
+    await tester.tap(find.byTooltip('Done'));
+    await tester.pumpAndSettle();
+    expect(larger, findsNothing);
+
+    final figure = stage.controller.objects.singleWhere(
+      (object) => object.item.isFigure,
+    );
+    await tester.tap(find.text('Figures'));
+    await tester.pumpAndSettle();
+    final selectedFigure = find.ancestor(
+      of: find.text('Aretousa'),
+      matching: find.byWidgetPredicate(
+        (widget) => widget is Semantics && widget.properties.selected == true,
+      ),
+    );
+    expect(selectedFigure, findsOneWidget);
+    await tester.tap(find.text('Play'));
+    await tester.pumpAndSettle();
+    expect(
+      stage.controller.objects.where((object) => object.item.isFigure).single,
+      same(figure),
+    );
+
+    await chooseMore('Clear stage');
+    await tester.tap(find.text('Cancel'));
+    await tester.pumpAndSettle();
+    expect(stage.controller.items, hasLength(2));
+
+    await tester.tap(find.text('Figures'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Aretousa'));
+    await tester.pumpAndSettle();
+    expect(selectedFigure, findsNothing);
+    expect(stage.controller.items.map((item) => item.nameEn), [
+      'Karagiozis’s Hut',
+    ]);
+    await tester.tap(find.text('Play'));
+    await tester.pumpAndSettle();
+
+    await chooseMore('Clear stage');
+    await tester.tap(find.text('Clear stage'));
+    await tester.pumpAndSettle();
+    expect(stage.controller.items, isEmpty);
+    expect(tester.takeException(), isNull);
+  });
+}
