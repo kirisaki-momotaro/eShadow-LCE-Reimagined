@@ -2,8 +2,10 @@ import 'dart:math' as math;
 
 import 'package:eshadow/features/library/catalog.dart';
 import 'package:eshadow/features/stage/stage_controller.dart';
+import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:forge2d/forge2d.dart' as physics;
+import 'package:image/image.dart' as img;
 
 void main() {
   TestWidgetsFlutterBinding.ensureInitialized();
@@ -82,43 +84,74 @@ void main() {
     expect(torso.body.worldPoint(pin).distanceTo(target), greaterThan(4));
     expect(stage.moving, isFalse);
   });
-  test('a small wobble leaves the puppet steady and a hand circle rolls the whole rig', () async {
-    final catalog = await Catalog.load();
-    final stage = StageController()..addFigure(catalog.byId('Karagkiozis')!);
-    addTearDown(stage.dispose);
-    final parts = stage.objects.single.parts;
-    final held = parts.last.body;
-    final center = Offset(held.position.x, held.position.y);
-    expect(stage.grab(1, center), isTrue);
-    for (int i = 0; i < 500; i++) {
-      stage.step();
-    }
-    final rest = [for (final p in parts) p.body.angle];
-    double wobble = 0;
-    for (int i = 0; i < 150; i++) {
-      stage.drag(1, center + Offset(0.018 * math.cos(i), 0.018 * math.sin(i)));
-      stage.step();
-      for (int p = 0; p < parts.length; p++) {
-        wobble = math.max(wobble, (parts[p].body.angle - rest[p]).abs());
+  test(
+    'curved drags bend the limbs without forcing a full-body roll',
+    () async {
+      final catalog = await Catalog.load();
+      final item = catalog.byId('Karagkiozis')!;
+      final artwork = img.decodePng(
+        Uint8List.sublistView(await rootBundle.load(item.imageAsset)),
+      )!;
+
+      for (final circular in [true, false]) {
+        final stage = StageController()..addFigure(item);
+        addTearDown(stage.dispose);
+        final parts = stage.objects.single.parts;
+        final up = parts.first.body;
+        bool isOpaque(Offset point) =>
+            artwork.getPixel(point.dx.floor(), point.dy.floor()).a > 16;
+        for (final part in parts) {
+          part.applySilhouette(isOpaque);
+        }
+
+        final pin = physics.Vector2(-.2, -.3);
+        final contact = up.worldPoint(pin);
+        final origin = Offset(contact.x, contact.y);
+        expect(
+          stage.grab(1, origin, opaqueAt: (_, point) => isOpaque(point)),
+          isTrue,
+        );
+        for (int i = 0; i < 500; i++) {
+          stage.step();
+        }
+
+        final resting = [for (final part in parts) part.body.angle];
+        final minFlex = List<double>.filled(parts.length, 0);
+        final maxFlex = List<double>.filled(parts.length, 0);
+        var torsoSweep = 0.0;
+        for (int i = 0; i <= 150; i++) {
+          final a = 2 * math.pi * i / 150;
+          final target =
+              origin +
+              (circular
+                  ? Offset(1.2 * (math.cos(a) - 1), 1.2 * math.sin(a))
+                  : Offset(1.8 * math.sin(a * 2), 0.6 * math.sin(a * 4)));
+          stage.drag(1, target);
+          stage.step();
+          expect(
+            up
+                .worldPoint(pin)
+                .distanceTo(physics.Vector2(target.dx, target.dy)),
+            lessThan(.015),
+          );
+          final torso = up.angle - resting.first;
+          torsoSweep = math.max(torsoSweep, torso.abs());
+          for (int part = 1; part < parts.length; part++) {
+            final relative = parts[part].body.angle - resting[part] - torso;
+            minFlex[part] = math.min(minFlex[part], relative);
+            maxFlex[part] = math.max(maxFlex[part], relative);
+          }
+        }
+        final excursions = [
+          for (int part = 1; part < parts.length; part++)
+            maxFlex[part] - minFlex[part],
+        ];
+        if (circular) {
+          expect(torsoSweep, lessThan(math.pi / 2));
+        } else {
+          expect(excursions.reduce(math.max), inExclusiveRange(0.7, math.pi));
+        }
       }
-    }
-    final initial = [for (final p in parts) p.body.angle];
-    for (int i = 0; i <= 150; i++) {
-      final a = 2 * math.pi * i / 150;
-      stage.drag(
-        1,
-        center + Offset(1.2 * (math.cos(a) - 1), 1.2 * math.sin(a)),
-      );
-      stage.step();
-    }
-    final turns = [
-      for (int p = 0; p < parts.length; p++) parts[p].body.angle - initial[p],
-    ];
-    expect(wobble, lessThan(0.13));
-    expect(turns.every((t) => t > 4.5 && t < 7.3), isTrue);
-    for (int i = 0; i < 750; i++) {
-      stage.step();
-    }
-    expect(stage.moving, isFalse);
-  });
+    },
+  );
 }

@@ -222,7 +222,7 @@ class StageController extends ChangeNotifier {
         isAwake: false,
         position: _vector(center),
         linearDamping: 1.8,
-        angularDamping: 2.6,
+        angularDamping: 2.0,
         gravityOverride: physics.Vector2(0, scenery ? 0 : gravity),
         fixedRotation: scenery,
       ),
@@ -268,7 +268,7 @@ class StageController extends ChangeNotifier {
         ..enableMotor = true
         ..motorSpeed = 0
         ..maxMotorTorque =
-            0.65 *
+            0.4 *
             (a.body.mass + b.body.mass) *
             math.min(a.size.longestSide, b.size.longestSide);
       def.localAnchorA.setFrom(
@@ -460,29 +460,11 @@ class StageController extends ChangeNotifier {
         ? grip.handVelocity * 0.96
         : _vector(grip.travel) / stageTimeStep;
     if (velocity.length2 < 0.0001) velocity.setZero();
-    const limit = 10.0;
+    const limit = 12.0;
     if (velocity.length > limit) velocity.scale(limit / velocity.length);
-    // Small hand accelerations transmit little energy through a physical grip.
-    final impulse = (grip.handVelocity - velocity) * 0.65;
-    final turn = grip.roll.sample(grip.travel);
-    final freeToRoll =
-        grip.roll.active &&
-        !_grabs.values.any(
-          (other) => other != grip && other.object == grip.object,
-        );
-    if (freeToRoll) {
-      final pivot = _vector(grip.target);
-      final rotation = physics.Rot.withAngle(turn);
-      for (final part in grip.object.parts) {
-        final body = part.body;
-        final offset = physics.Rot.mulVec2(rotation, body.position - pivot);
-        body.setTransform(pivot + offset, body.angle + turn);
-        // Turning the rod carries every piece together without spinning the small hinges.
-        body.linearVelocity.scale(0.15);
-        body.applyForce(-(body.gravityOverride! * (0.75 * body.mass)));
-        body.angularVelocity *= 0.15;
-      }
-    } else if (impulse.length2 > 0) {
+    // Hand acceleration makes the articulated pieces lag in the grip's frame.
+    final impulse = (grip.handVelocity - velocity) * 0.85;
+    if (impulse.length2 > 0) {
       for (final part in grip.object.parts) {
         part.body.linearVelocity += impulse;
       }
@@ -508,46 +490,6 @@ class _Grip {
   Offset target;
   Offset travel = Offset.zero;
   physics.Vector2 handVelocity = physics.Vector2.zero();
-  final roll = _HandRoll();
-}
-
-// Consecutive hand-path chords reveal a deliberate arc, independent of where the puppet is held.
-class _HandRoll {
-  Offset _chord = Offset.zero, _previous = Offset.zero;
-  double _curve = 0, _pending = 0;
-  int _idleTicks = 0;
-  bool get active => _curve.abs() >= 0.25;
-
-  double sample(Offset travel) {
-    if (travel == Offset.zero) {
-      if (++_idleTicks >= 5) {
-        _chord = _previous = Offset.zero;
-        _curve = _pending = 0;
-      }
-    } else {
-      _idleTicks = 0;
-      _chord += travel;
-    }
-    if (_chord.distanceSquared >= 0.18 * 0.18) {
-      if (_previous != Offset.zero) {
-        final angle = math.atan2(
-          _previous.dx * _chord.dy - _previous.dy * _chord.dx,
-          _previous.dx * _chord.dx + _previous.dy * _chord.dy,
-        );
-        if (angle.abs() > 0.85 || angle.abs() < 0.015) {
-          _curve = _pending = 0;
-        } else {
-          _curve = _curve * angle > 0 ? _curve + angle : angle;
-          if (_curve.abs() >= 0.25) _pending += angle;
-        }
-      }
-      _previous = _chord;
-      _chord = Offset.zero;
-    }
-    final turn = _pending.clamp(-5 * stageTimeStep, 5 * stageTimeStep);
-    _pending -= turn;
-    return turn;
-  }
 }
 
 // Forge2D 0.14's revolute velocity solver uses an affine Matrix3.solve2, which
