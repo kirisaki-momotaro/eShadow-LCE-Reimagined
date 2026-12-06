@@ -21,6 +21,7 @@ class StagePart {
   Size get size => baseSize * scale;
   final physics.Body body;
 
+  bool mirrored = false;
   bool _massFromArtwork = false;
 
   /// Use the cutout silhouette for the balance point and rotational inertia.
@@ -39,7 +40,7 @@ class StagePart {
         ))
           continue;
         final local = Offset((u - 0.5) * size.width, (v - 0.5) * size.height);
-        sum += local;
+        sum += mirrored ? Offset(-local.dx, local.dy) : local;
         squaredDistance += local.distanceSquared;
         count++;
       }
@@ -54,7 +55,7 @@ class StagePart {
 
   Offset? sourcePoint(Offset worldPoint) {
     final local = body.localPoint(_vector(worldPoint));
-    final x = local.x / size.width + 0.5;
+    final x = (mirrored ? -local.x : local.x) / size.width + 0.5;
     final y = local.y / size.height + 0.5;
     if (x < 0 || x >= 1 || y < 0 || y >= 1) return null;
     return source.topLeft + Offset(source.width * x, source.height * y);
@@ -87,6 +88,7 @@ class StageController extends ChangeNotifier {
   bool backdropSelected = false;
   double backdropScale = 1;
   double backdropAngle = 0;
+  bool backdropMirrored = false;
   bool get hasSelectedScenery => selectedProp != null || backdropSelected;
 
   bool _backdropPinned = false;
@@ -169,6 +171,82 @@ class StageController extends ChangeNotifier {
     notifyListeners();
   }
 
+  bool flipAt(
+    Offset point, {
+    bool Function(CatalogItem, Offset)? opaqueAt,
+    int? pointer,
+  }) {
+    final held = _grabs[pointer];
+    final object = held?.object ?? hitTest(point, opaqueAt: opaqueAt)?.$1;
+    if (object != null) return _flipObject(object);
+    return backdropContains(point) && _flipBackdrop();
+  }
+
+  bool flipSelectedScenery() {
+    final prop = selectedProp;
+    if (prop != null) return _flipObject(prop);
+    return backdropSelected && _flipBackdrop();
+  }
+
+  bool _flipBackdrop() {
+    if (backdrop == null || _backdropPinned) return false;
+    backdropMirrored = !backdropMirrored;
+    backdropAngle = -backdropAngle;
+    notifyListeners();
+    return true;
+  }
+
+  bool _flipObject(StageObject object) {
+    if (object.pinned) return false;
+    final grips = _grabs.values.where((g) => g.object == object);
+    final support =
+        object._support ??
+        grips.where((g) => g.joint is _PuppetHinge).firstOrNull;
+    final bodies = object.parts.map((p) => p.body).toSet();
+    final joints = bodies.expand((b) => b.joints).toSet();
+    var left = double.infinity, right = double.negativeInfinity;
+    for (final p in object.parts) {
+      final angle = p.body.angle;
+      final extent =
+          (math.cos(angle).abs() * p.size.width +
+              math.sin(angle).abs() * p.size.height) /
+          2;
+      left = math.min(left, p.body.position.x - extent);
+      right = math.max(right, p.body.position.x + extent);
+    }
+    // A held or parked pin is the mirror axis. Unheld artwork turns in its own bounds.
+    final axis = support?.target.dx ?? (left + right) / 2;
+    for (final part in object.parts) {
+      final b = part.body;
+      final velocity = b.linearVelocity.clone();
+      final spin = b.angularVelocity;
+      final awake = b.isAwake;
+      part.mirrored = !part.mirrored;
+      final local = b.sweep.localCenter;
+      if (local.x != 0) {
+        final mass = physics.MassData()
+          ..mass = b.mass
+          ..I = b.getInertia();
+        mass.center.setValues(-local.x, local.y);
+        b.setMassData(mass);
+      }
+      b.setTransform(
+        physics.Vector2(2 * axis - b.position.x, b.position.y),
+        -b.angle,
+      );
+      b.linearVelocity.setValues(-velocity.x, velocity.y);
+      b.angularVelocity = -spin;
+      if (!awake) b.setAwake(false);
+    }
+    for (final joint in joints) {
+      if (bodies.contains(joint.bodyA)) joint.localAnchorA.x *= -1;
+      if (bodies.contains(joint.bodyB)) joint.localAnchorB.x *= -1;
+      if (joint is _PuppetHinge) joint.resetVelocitySolver();
+    }
+    notifyListeners();
+    return true;
+  }
+
   void removeItem(CatalogItem item) {
     if (backdrop == item) {
       setBackdrop(null);
@@ -202,6 +280,7 @@ class StageController extends ChangeNotifier {
   void setBackdrop(CatalogItem? item) {
     backdrop = item;
     _backdropPinned = false;
+    backdropMirrored = false;
     backdropScale = 1;
     backdropAngle = 0;
     backdropSelected = false;
@@ -496,18 +575,25 @@ class _Grip {
 // adds an impulse even at rest. Its friction joint solves the same two anchor
 // velocities with a symmetric Matrix2. Keep the revolute position correction.
 class _PuppetHinge extends physics.RevoluteJoint {
-  _PuppetHinge(physics.RevoluteJointDef def)
-    : velocity = physics.FrictionJoint(
-        physics.FrictionJointDef()
-          ..bodyA = def.bodyA
-          ..bodyB = def.bodyB
-          ..localAnchorA.setFrom(def.localAnchorA)
-          ..localAnchorB.setFrom(def.localAnchorB)
-          ..maxForce = double.infinity
-          ..maxTorque = def.maxMotorTorque,
-      ),
-      super(def);
-  final physics.FrictionJoint velocity;
+  _PuppetHinge(physics.RevoluteJointDef def) : super(def) {
+    resetVelocitySolver();
+  }
+
+  late physics.FrictionJoint velocity;
+
+  // Clear the old Jacobian's cached impulse when local hinge anchors are reflected.
+  void resetVelocitySolver() {
+    velocity = physics.FrictionJoint(
+      physics.FrictionJointDef()
+        ..bodyA = bodyA
+        ..bodyB = bodyB
+        ..localAnchorA.setFrom(localAnchorA)
+        ..localAnchorB.setFrom(localAnchorB)
+        ..maxForce = double.infinity
+        ..maxTorque = maxMotorTorque,
+    );
+  }
+
   @override
   void initVelocityConstraints(physics.SolverData data) {
     super.initVelocityConstraints(data);

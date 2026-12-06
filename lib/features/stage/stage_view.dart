@@ -285,7 +285,10 @@ class _StagePainter extends CustomPainter {
       canvas.save();
       canvas.translate(center.dx, center.dy);
       canvas.rotate(stage.backdropAngle);
-      canvas.scale(stage.backdropScale);
+      canvas.scale(
+        stage.backdropMirrored ? -stage.backdropScale : stage.backdropScale,
+        stage.backdropScale,
+      );
       canvas.translate(-center.dx, -center.dy);
       paintImage(
         canvas: canvas,
@@ -304,6 +307,7 @@ class _StagePainter extends CustomPainter {
         canvas.save();
         canvas.translate(pos.x, pos.y);
         canvas.rotate(part.body.angle);
+        if (part.mirrored) canvas.scale(-1.0, 1.0);
         canvas.drawImageRect(
           image,
           part.source,
