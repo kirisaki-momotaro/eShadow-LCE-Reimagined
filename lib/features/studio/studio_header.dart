@@ -20,7 +20,7 @@ class StudioHeader extends StatelessWidget {
   final ValueChanged<StudioPage> onPageChanged;
   final ValueChanged<Locale> onLanguageChanged;
 
-  static const _paper = Color(0xfff3e5bf);
+  static const _paper = Color(0xffe5e5e5);
 
   @override
   Widget build(BuildContext context) {
@@ -80,25 +80,11 @@ class StudioHeader extends StatelessWidget {
     const brand = Row(
       mainAxisSize: MainAxisSize.min,
       children: [
-        SizedBox.square(
-          dimension: 45,
-          child: DecoratedBox(
-            decoration: BoxDecoration(color: _paper, shape: BoxShape.circle),
-            child: Padding(
-              padding: EdgeInsets.all(4),
-              child: Image(
-                image: ExactAssetImage(
-                  'assets/catalog/Figures/ShadowTheater/Karagkiozis_1024.png',
-                  scale: 10,
-                ),
-                fit: BoxFit.none,
-                alignment: Alignment(.72, .68),
-                color: Color(0xff26221c),
-                colorBlendMode: BlendMode.srcIn,
-                excludeFromSemantics: true,
-              ),
-            ),
-          ),
+        Image(
+          image: AssetImage('assets/brand/eshadow.png'),
+          width: 42,
+          height: 42,
+          excludeFromSemantics: true,
         ),
         SizedBox(width: 8),
         Text(
@@ -117,7 +103,7 @@ class StudioHeader extends StatelessWidget {
     return DecoratedBox(
       decoration: BoxDecoration(
         color: colors.primary,
-        border: const Border(bottom: BorderSide(color: Color(0xff61543b))),
+        border: const Border(bottom: BorderSide(color: Color(0xff555555))),
       ),
       child: LayoutBuilder(
         builder: (context, constraints) {
@@ -179,8 +165,8 @@ class StudioHeader extends StatelessWidget {
             : () => onPageChanged(page),
         style: TextButton.styleFrom(
           backgroundColor: selected ? _paper : null,
-          foregroundColor: selected ? colors.primary : const Color(0xffece6d8),
-          disabledForegroundColor: const Color(0xffa59b85),
+          foregroundColor: selected ? colors.primary : const Color(0xffe6e6e6),
+          disabledForegroundColor: const Color(0xff9c9c9c),
           minimumSize: const Size(48, 48),
           padding: const EdgeInsets.symmetric(horizontal: 14),
           shape: RoundedRectangleBorder(

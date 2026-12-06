@@ -254,7 +254,7 @@ class _CutoutScreenState extends State<CutoutScreen> {
           crossAxisAlignment: CrossAxisAlignment.stretch,
           children: [
             ColoredBox(
-              color: const Color(0xff242321),
+              color: const Color(0xff232323),
               child: Padding(
                 padding: const EdgeInsets.symmetric(
                   horizontal: 22,
@@ -284,7 +284,7 @@ class _CutoutScreenState extends State<CutoutScreen> {
                             child: DecoratedBox(
                               decoration: BoxDecoration(
                                 color: i == _step
-                                    ? const Color(0xfff5ead1)
+                                    ? const Color(0xffebebeb)
                                     : Colors.transparent,
                                 borderRadius: BorderRadius.circular(20),
                               ),
@@ -298,7 +298,7 @@ class _CutoutScreenState extends State<CutoutScreen> {
                                   style: TextStyle(
                                     color: i == _step
                                         ? colors.onSurface
-                                        : const Color(0xffded8cb),
+                                        : const Color(0xffd8d8d8),
                                     fontWeight: i == _step
                                         ? FontWeight.bold
                                         : FontWeight.normal,

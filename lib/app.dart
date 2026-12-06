@@ -2,8 +2,8 @@ import 'package:material_ui/material_ui.dart';
 
 import 'features/studio/studio_screen.dart';
 
-const _ink = Color(0xff191918);
-const _paper = Color(0xfffbfaf8);
+const _ink = Color(0xff191919);
+const _paper = Color(0xfffafafa);
 
 class EShadowApp extends StatefulWidget {
   const EShadowApp({super.key});
@@ -30,10 +30,10 @@ class _EShadowAppState extends State<EShadowApp> {
         onSecondary: Colors.white,
         surface: _paper,
         onSurface: _ink,
-        onSurfaceVariant: Color(0xff64625e),
-        surfaceContainerHighest: Color(0xffeeece8),
-        outline: Color(0xff84817c),
-        outlineVariant: Color(0xffdedbd5),
+        onSurfaceVariant: Color(0xff626262),
+        surfaceContainerHighest: Color(0xffececec),
+        outline: Color(0xff818181),
+        outlineVariant: Color(0xffdbdbdb),
       ),
       visualDensity: VisualDensity.standard,
       materialTapTargetSize: MaterialTapTargetSize.padded,

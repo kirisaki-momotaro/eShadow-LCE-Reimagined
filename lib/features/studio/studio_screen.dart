@@ -191,10 +191,10 @@ class _StudioScreenState extends State<StudioScreen> {
   Widget _recordingControl(StudioStrings labels) {
     final style = FilledButton.styleFrom(
       shape: const StadiumBorder(),
-      backgroundColor: const Color(0xfff3e5bf),
+      backgroundColor: const Color(0xffe5e5e5),
       foregroundColor: Theme.of(context).colorScheme.primary,
-      disabledBackgroundColor: const Color(0xff645b4b),
-      disabledForegroundColor: const Color(0xfff1e7d0),
+      disabledBackgroundColor: const Color(0xff5c5c5c),
+      disabledForegroundColor: const Color(0xffe7e7e7),
     );
     final busy = _recordingBusy || _recorder.isSaving;
     if (_recorder.isRecording) {

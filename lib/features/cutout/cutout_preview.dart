@@ -24,7 +24,7 @@ class CutoutPreview extends StatelessWidget {
     return DecoratedBox(
       decoration: BoxDecoration(
         color: Colors.white,
-        border: Border.all(color: const Color(0xffc8c6c1)),
+        border: Border.all(color: const Color(0xffc6c6c6)),
         borderRadius: BorderRadius.circular(14),
       ),
       child: Padding(
@@ -49,8 +49,8 @@ class CutoutPreview extends StatelessWidget {
                 height: height,
                 child: ColoredBox(
                   color: bytes == null
-                      ? const Color(0xffeeece7)
-                      : const Color(0xff282725),
+                      ? const Color(0xffececec)
+                      : const Color(0xff272727),
                   child: image != null
                       ? CustomPaint(
                           painter: transparent ? const _Checkerboard() : null,
@@ -94,8 +94,8 @@ class _Checkerboard extends CustomPainter {
   void paint(Canvas canvas, Size size) {
     const square = 16.0;
     canvas.clipRect(Offset.zero & size);
-    canvas.drawColor(const Color(0xfff7f6f2), BlendMode.src);
-    final paint = Paint()..color = const Color(0xffdedcd6);
+    canvas.drawColor(const Color(0xfff6f6f6), BlendMode.src);
+    final paint = Paint()..color = const Color(0xffdcdcdc);
     for (var y = 0; y * square < size.height; y++) {
       for (var x = y % 2; x * square < size.width; x += 2) {
         canvas.drawRect(

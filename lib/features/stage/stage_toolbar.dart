@@ -73,8 +73,8 @@ class StageToolbar extends StatelessWidget {
               children: [
                 DecoratedBox(
                   decoration: BoxDecoration(
-                    color: const Color(0xff302b23),
-                    border: Border.all(color: const Color(0xff5d5344)),
+                    color: const Color(0xff2b2b2b),
+                    border: Border.all(color: const Color(0xff545454)),
                     borderRadius: BorderRadius.circular(36),
                   ),
                   child: Padding(
@@ -99,6 +99,21 @@ class StageToolbar extends StatelessWidget {
                         recordingControl,
                         PopupMenuButton<_StageAction>(
                           tooltip: labels.more,
+                          color: const Color(0xff292929),
+                          elevation: 3,
+                          shape: RoundedRectangleBorder(
+                            borderRadius: BorderRadius.circular(16),
+                            side: const BorderSide(color: Color(0xff505050)),
+                          ),
+                          offset: Offset(
+                            0,
+                            -48.0 *
+                                    (1 +
+                                        (hasScenery ? 1 : 0) +
+                                        (controller.items.isNotEmpty ? 1 : 0) +
+                                        (onDiscard != null ? 1 : 0)) -
+                                16,
+                          ),
                           icon: Icon(
                             Icons.more_horiz_rounded,
                             color: colors.onPrimary,
@@ -116,24 +131,36 @@ class StageToolbar extends StatelessWidget {
                             }
                           },
                           itemBuilder: (context) => [
-                            PopupMenuItem(
-                              value: _StageAction.scenery,
-                              enabled: hasScenery,
-                              child: Text(labels.editScenery),
-                            ),
+                            if (hasScenery)
+                              PopupMenuItem(
+                                value: _StageAction.scenery,
+                                child: Text(
+                                  labels.editScenery,
+                                  style: const TextStyle(color: Colors.white),
+                                ),
+                              ),
                             PopupMenuItem(
                               value: _StageAction.help,
-                              child: Text(labels.stageHelp),
+                              child: Text(
+                                labels.stageHelp,
+                                style: const TextStyle(color: Colors.white),
+                              ),
                             ),
-                            PopupMenuItem(
-                              value: _StageAction.clear,
-                              enabled: controller.items.isNotEmpty,
-                              child: Text(labels.clearStage),
-                            ),
+                            if (controller.items.isNotEmpty)
+                              PopupMenuItem(
+                                value: _StageAction.clear,
+                                child: Text(
+                                  labels.clearStage,
+                                  style: const TextStyle(color: Colors.white),
+                                ),
+                              ),
                             if (onDiscard != null)
                               PopupMenuItem(
                                 value: _StageAction.discard,
-                                child: Text(labels.discardRecording),
+                                child: Text(
+                                  labels.discardRecording,
+                                  style: const TextStyle(color: Colors.white),
+                                ),
                               ),
                           ],
                         ),

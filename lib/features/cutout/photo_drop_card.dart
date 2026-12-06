@@ -21,10 +21,10 @@ class PhotoDropCard extends StatelessWidget {
     duration: const Duration(milliseconds: 150),
     padding: const EdgeInsets.symmetric(horizontal: 20, vertical: 32),
     decoration: BoxDecoration(
-      color: dragging ? const Color(0xffefdca9) : const Color(0xfff5ead1),
+      color: dragging ? const Color(0xffdcdcdc) : const Color(0xffebebeb),
       borderRadius: BorderRadius.circular(24),
       border: Border.all(
-        color: dragging ? Colors.black : const Color(0xffd5c6a9),
+        color: dragging ? Colors.black : const Color(0xffc7c7c7),
         width: 2,
       ),
     ),
@@ -42,7 +42,7 @@ class PhotoDropCard extends StatelessWidget {
                 color: Colors.white,
                 boxShadow: [
                   BoxShadow(
-                    color: Color(0x302a2113),
+                    color: Color(0x30222222),
                     offset: Offset(3, 5),
                     blurRadius: 4,
                   ),
