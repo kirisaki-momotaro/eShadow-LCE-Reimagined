@@ -1,44 +1,88 @@
 # eShadow
 
-eShadow is an offline shadow-puppet studio for desktop, available in English and Greek.
+Make a shadow play on one computer. Choose from 49 puppets and 12 scenery items, move the puppets by their joints, and record a performance. You can also turn a photograph or drawing into a puppet. The studio works offline and includes English and Greek.
 
-## Play and create
+## Open the app
 
-Open **Figures** to choose puppets, or **Scenery** to choose a backdrop or prop from the collection of 49 figures and 12 scenery items. Take your selection to the stage and drag a figure to perform. Selected cards stay checked. Choose a checked card again to remove that item from the stage.
+If you received a built copy, extract the **whole application folder** and open `eshadow` on Linux or `eshadow.exe` on Windows. Keep the executable beside its data and libraries. You can start playing immediately with the included artwork.
 
-Hold any part of a puppet to let it hang and swing under gravity. When you release the last finger, the point you held stays pinned to the stage and the limbs swing down under their own weight. Grab the puppet again to move the pin. Different fingers can hold different figures or different limbs of the same puppet.
+### Build from source
 
-Right-click or tap with two fingers to flip a figure or scenery. Shift+right-click or touch and hold scenery to pin or edit it. Its editing controls appear below the navigation bar. Click a figure or empty space to dismiss them. Scroll to resize scenery, drag with the right mouse button to turn it, or pinch and twist. Open the ellipsis beside **Record** and choose **Stage layers** to drag figures or scenery into front-to-back order or remove one from the stage.
+Install Flutter 3.47 or newer with Dart 3.13 or newer. This project was tested with Flutter 3.50.1 on Linux. On Windows, install Visual Studio with the **Desktop development with C++** workload. [Flutter installation](https://docs.flutter.dev/install) · [Linux desktop setup](https://docs.flutter.dev/platform-integration/linux/setup) · [Windows desktop setup](https://docs.flutter.dev/platform-integration/windows/setup)
 
-Use the expand icon beside **Record** for a presentation. Press **Escape** or use the on-screen exit control to return. The red recording dot pulses during a take. Stopping appends the take to the video. A brief confirmation appears above the stage controls.
+On Ubuntu, install the desktop build tools. The command also installs FFmpeg for MP4 export.
 
-### Edit a performance
+```sh
+sudo apt update
+sudo apt install git make clang cmake ninja-build pkg-config libgtk-3-dev libstdc++-12-dev ffmpeg
+```
 
-Open **Video editor** to play the takes in order. Drag the middle of a clip to move it or change the order. Drag either edge to trim. Other clips keep their positions when you trim, and empty stretches play and export as black frames. Move the playhead to the frame you want to split. You can extend a trimmed edge again up to the source or split boundary. Return to the stage to change the cast or scenery and record the next clip. The video project is saved on the device between sessions. New takes record at 960 × 540 with a 30 fps target. The editor also opens earlier 20 fps takes and preserves their playback speed. Exports are silent. Choose MP4 for H.264 playback or AVI for Motion JPEG. MP4 uses the local FFmpeg executable with libx264 support. Install FFmpeg on the desktop and make sure `ffmpeg -version` works from your PATH. AVI requires no external encoder. Frames come directly from the stage painter so menus, selection controls, and the recording indicator stay outside the video.
+Run these commands in a terminal or PowerShell.
 
-### Make a figure
+```sh
+git clone https://github.com/kirisaki-momotaro/eShadow-LCE-V2.git
+cd eShadow-LCE-V2
+flutter doctor -v
+flutter pub get
+```
 
-1. Open **Create a figure**, drop a JPEG or PNG onto the builder, or choose **Open photo**. Give the figure a name. **Crop photo** lets you drag the frame around the part you want to keep. Reopen it and choose **Full photo** to restore the original framing.
-2. Remove its background locally, then switch between **Original** and **Cutout** to compare. Choose **Clean up** to erase stray background pixels or restore detail with a brush. Adjust the brush size, undo strokes, and apply your changes. You can also keep the original or save the cutout as a transparent PNG.
-3. On **Cut pieces**, drag the edge-assisted lasso around a moving piece. Lift to add it to the tray below the image, where you can remove or undo a cut. Use the whole image for a single-piece puppet.
-4. On **Add joints**, drag pieces into place and tap where two pieces overlap to make a joint. Dragging a piece brings it to the front. Right-click it, or hold an exposed part on touchscreens, and choose **Send to back** to place it behind the other pieces. Tap a joint to remove it, or use **Undo last joint**. When all pieces are connected, save the figure to the library. **Back** and **Next** preserve the draft.
-
-Scenery creation uses the first two steps and offers a full backdrop or a movable prop. Creations stay in the local application-support directory. Articulated figures store a PNG atlas and their original-format joint anchors alongside an assembled thumbnail.
-
-The artwork and app icon come from the original eShadow project. The collection includes the playable figure definitions and four additional scenery scans. [Original assets](https://github.com/kirisaki-momotaro/eShadow-LCE/tree/73e3fb27e380cfa05fe52e8436f169e4514d60c0/eshadow-LCE-platform/Assets/StreamingAssets) · [License](assets/licenses/eShadow-LCE-LICENSE.txt)
-
-## Run locally
-
-Use Flutter 3.47 or newer with Dart 3.13 or newer (tested with Flutter 3.50.1). Install the native desktop toolchain for your operating system. Run `flutter doctor` to check the setup.
-
-| Task | Linux | Windows (PowerShell) |
+| | Launch the app | Build a copy to share |
 | --- | --- | --- |
-| Install build dependencies | `make setup` | `flutter pub get` |
-| Launch | `make dev` | `flutter run -d windows` |
-| Test | `make test` | `flutter test` |
-| Test bundled inference | `make test-cutout` | `flutter test integration_test/cutout_test.dart -d windows` |
-| Release build | `make build` | `flutter build windows` |
+| Linux | `flutter run -d linux` | `flutter build linux --release` |
+| Windows | `flutter run -d windows` | `flutter build windows --release` |
 
-The first development build needs internet access to obtain dependencies. The built desktop application processes images locally using the bundled U²-Netp model. Distribute the complete release bundle so the executable can find its assets and native libraries.
+The first build downloads dependencies. The background-removal model, artwork, and physics engine are included in the app. **MP4 export** uses a local FFmpeg installation with the H.264 encoder `libx264`. On Windows, add its `bin` folder to PATH and reopen eShadow. To check the installation, run `ffmpeg -version`. AVI export works without FFmpeg.
 
-See [AGENTS.md](AGENTS.md) for contributor instructions and `make help` for developer commands.
+To share a build, copy the complete Linux `build/linux/x64/release/bundle/` or Windows `build/windows/x64/runner/Release/` folder for an x64 build.
+
+## Record your first play
+
+```mermaid
+flowchart LR
+    A[Choose figures and scenery] --> B[Stage]
+    B --> C[Record a take]
+    C --> D[Video editor]
+    D -->|Record another take| B
+    D --> E[Export MP4 or AVI]
+```
+
+**1. Choose your cast.** Open **Figures** and click a puppet to add it. A check mark shows which puppets are on stage. Open **Scenery** to add a backdrop or prop, then choose **Stage**. Clicking a checked card again removes that item from the stage.
+
+![Figure library showing the bundled shadow puppets](docs/images/gallery.webp)
+
+**2. Arrange and perform.** Click a puppet or scenery item to see its controls in the row below navigation. Use **−** and **+** to change its size. Right-click a scenery item to access its controls, including pin and rotate. Click empty space to clear the selection. The stage stays in place as you switch between items.
+
+![Stage with a selected item and its editing controls below navigation](docs/images/stage.webp)
+
+Drag a puppet by the head, hand, or another part. When you let go, it hangs from the point you held. On a touchscreen, different fingers can hold different puppets. Open **More → Stage layers** to change what appears in front or remove an item. Use **Expand stage** to perform full-screen and **Esc** to return.
+
+**3. Record and edit.** Press **Record**, perform the scene, then stop. Open **Video editor**. Drag either edge of a take to trim it or drag its middle to move it. Place the playhead and choose **Split here** to cut. Gaps play as black frames. **Record another take** takes you back to the stage, and the next recording is appended to the project.
+
+![Video editor showing a performance preview and its editable timeline](docs/images/video-editor.webp)
+
+Choose **Export video**, select **MP4** or **AVI**, then choose a filename. New takes target 30 fps at 960 × 540. Older 20 fps takes retain their playback speed. Exports are silent and show only the stage artwork.
+
+## Make your own puppet
+
+```mermaid
+flowchart LR
+    A[Import and crop a photo] --> B[Keep or remove background]
+    B --> C[Lasso pieces]
+    C --> D[Move pieces and add joints]
+    D --> E[Save to Figures]
+```
+
+![Figure builder with artwork on the editing canvas](docs/images/figure-builder.webp)
+
+1. Choose **Figures → Create a figure** and drop a JPEG or PNG onto the builder. Give the figure a name. Use **Crop photo** if needed.
+2. Keep the original or choose **Remove background**. Under **Clean up**, erase leftover background or brush back a detail you want to keep. All processing happens on the device.
+3. Draw around each moving piece and lift to add it to the tray. Remove a piece from the tray to try again. A one-piece puppet can use the whole image.
+4. Drag pieces together and tap where they overlap to add a joint. Tap a joint to remove it. Moving a piece brings it forward. Right-click it or press and hold to send it behind the others. **Back** and **Next** preserve the draft. Save the connected puppet to your library.
+
+To create scenery, start from **Scenery**. Import and clean up the image, then save it as a backdrop or movable prop.
+
+## Developer commands
+
+Run `make help` for the Linux shortcuts. `make setup` fetches Dart packages, `make dev` launches eShadow, `make test` runs the Flutter tests, `make test-cutout` exercises background removal in the native app, and `make build` creates a release bundle. On Windows, use `flutter test` or `flutter test integration_test/cutout_test.dart -d windows`. See [the contributor guide](AGENTS.md).
+
+The bundled artwork comes from the original eShadow project. [Original assets](https://github.com/kirisaki-momotaro/eShadow-LCE/tree/73e3fb27e380cfa05fe52e8436f169e4514d60c0/eshadow-LCE-platform/Assets/StreamingAssets) · [Artwork license](assets/licenses/eShadow-LCE-LICENSE.txt)
