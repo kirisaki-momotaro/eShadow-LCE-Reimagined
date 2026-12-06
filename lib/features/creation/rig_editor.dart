@@ -33,6 +33,7 @@ class _RigEditorState extends State<RigEditor> {
   final _outline = <Offset>[];
   ui.Image? _photo;
   LassoEdges? _edges;
+  RigPiece? _selectedPiece;
   Offset? _lastStrokePoint;
   bool _imageFailed = false;
   bool _invalid = false;
@@ -59,6 +60,7 @@ class _RigEditorState extends State<RigEditor> {
     }
     if (oldWidget.draft != widget.draft || oldWidget.joints != widget.joints) {
       _clearOutline();
+      _selectedPiece = null;
     }
   }
 
@@ -131,6 +133,11 @@ class _RigEditorState extends State<RigEditor> {
     _lastStrokePoint = null;
     _invalid = false;
   }
+
+  void _removePiece(int index) => _changed(() {
+    if (_draft.pieces[index] == _selectedPiece) _selectedPiece = null;
+    _draft.removePiece(index);
+  });
 
   void _startStroke(Offset point, double scale) {
     setState(() {
@@ -218,9 +225,11 @@ class _RigEditorState extends State<RigEditor> {
                 image: _photo,
                 sourceSize: _sourceSize,
                 labels: labels,
-                onRemove: widget.joints
+                selectedPiece: _selectedPiece,
+                onSelect: widget.joints
                     ? null
-                    : (index) => _changed(() => _draft.removePiece(index)),
+                    : (piece) => setState(() => _selectedPiece = piece),
+                onRemove: widget.joints ? null : _removePiece,
               ),
             ],
           ],
@@ -318,6 +327,7 @@ class _RigEditorState extends State<RigEditor> {
                                     size,
                                     _draft.pieces,
                                     _outline,
+                                    _selectedPiece,
                                   ),
                                 ),
                               ),
@@ -349,8 +359,7 @@ class _RigEditorState extends State<RigEditor> {
         )
       else
         OutlinedButton.icon(
-          onPressed: () =>
-              _changed(() => _draft.removePiece(_draft.pieces.length - 1)),
+          onPressed: () => _removePiece(_draft.pieces.length - 1),
           icon: const Icon(Icons.undo),
           label: Text(labels.undoCut),
         ),
@@ -396,12 +405,19 @@ class _RigEditorState extends State<RigEditor> {
 }
 
 class _CutPainter extends CustomPainter {
-  const _CutPainter(this.photo, this.sourceSize, this.pieces, this.outline);
+  const _CutPainter(
+    this.photo,
+    this.sourceSize,
+    this.pieces,
+    this.outline,
+    this.selectedPiece,
+  );
 
   final ui.Image? photo;
   final Size sourceSize;
   final List<RigPiece> pieces;
   final List<Offset> outline;
+  final RigPiece? selectedPiece;
 
   @override
   void paint(Canvas canvas, Size size) {
@@ -430,7 +446,16 @@ class _CutPainter extends CustomPainter {
     }
 
     for (final piece in pieces) {
-      line(Path()..addPolygon(piece.outline, true), 1, const Color(0xff444444));
+      if (piece != selectedPiece) {
+        line(
+          Path()..addPolygon(piece.outline, true),
+          1,
+          const Color(0xff444444),
+        );
+      }
+    }
+    if (selectedPiece case final piece?) {
+      line(Path()..addPolygon(piece.outline, true), 3, Colors.black);
     }
     if (outline.isNotEmpty) {
       line(Path()..addPolygon(outline, false), 2, Colors.black);

@@ -14,6 +14,8 @@ class RigPieceStrip extends StatelessWidget {
     required this.image,
     required this.sourceSize,
     required this.labels,
+    this.selectedPiece,
+    this.onSelect,
     this.onRemove,
   });
 
@@ -21,11 +23,13 @@ class RigPieceStrip extends StatelessWidget {
   final ui.Image? image;
   final Size sourceSize;
   final RigStrings labels;
+  final RigPiece? selectedPiece;
+  final ValueChanged<RigPiece>? onSelect;
   final ValueChanged<int>? onRemove;
 
   @override
   Widget build(BuildContext context) {
-    final theme = Theme.of(context);
+    final colors = Theme.of(context).colorScheme;
     final scroll = ScrollConfiguration.of(context);
     return SizedBox(
       height: 110,
@@ -41,56 +45,55 @@ class RigPieceStrip extends StatelessWidget {
           separatorBuilder: (_, _) => const SizedBox(width: 8),
           itemBuilder: (context, index) {
             final piece = pieces[index];
+            final select = onSelect;
+            final selected = piece == selectedPiece;
+            final preview = Padding(
+              padding: const EdgeInsets.all(8),
+              child: CustomPaint(
+                painter: _PiecePreview(image, sourceSize, piece),
+              ),
+            );
             return SizedBox(
+              key: ObjectKey(piece),
               width: 108,
-              child: DecoratedBox(
-                decoration: BoxDecoration(
-                  color: theme.colorScheme.surface,
-                  borderRadius: BorderRadius.circular(8),
-                  border: Border.all(color: theme.colorScheme.outlineVariant),
-                ),
-                child: Stack(
-                  children: [
-                    Column(
-                      crossAxisAlignment: CrossAxisAlignment.stretch,
-                      children: [
-                        Expanded(
-                          child: Padding(
-                            padding: const EdgeInsets.all(5),
-                            child: CustomPaint(
-                              painter: _PiecePreview(image, sourceSize, piece),
-                            ),
-                          ),
-                        ),
-                        Padding(
-                          padding: const EdgeInsets.fromLTRB(5, 0, 5, 5),
-                          child: Text(
-                            piece.name,
-                            textAlign: TextAlign.center,
-                            style: theme.textTheme.labelMedium,
-                            maxLines: 1,
-                            overflow: TextOverflow.ellipsis,
-                          ),
-                        ),
-                      ],
+              child: Stack(
+                fit: StackFit.expand,
+                children: [
+                  Material(
+                    color: colors.surface,
+                    shape: RoundedRectangleBorder(
+                      borderRadius: BorderRadius.circular(8),
+                      side: selected
+                          ? BorderSide(color: colors.onSurface, width: 3)
+                          : BorderSide(color: colors.outlineVariant),
                     ),
-                    if (onRemove case final remove?)
-                      Positioned(
-                        top: 0,
-                        right: 0,
-                        child: IconButton(
-                          tooltip: labels.removePiece(piece.name),
-                          style: IconButton.styleFrom(
-                            backgroundColor: theme.colorScheme.surface,
-                            foregroundColor: theme.colorScheme.onSurface,
-                          ),
-                          iconSize: 17,
-                          onPressed: () => remove(index),
-                          icon: const Icon(Icons.close),
+                    clipBehavior: Clip.antiAlias,
+                    child: Semantics(
+                      label: piece.name,
+                      image: select == null,
+                      button: select != null,
+                      selected: select == null ? null : selected,
+                      child: select == null
+                          ? preview
+                          : InkWell(onTap: () => select(piece), child: preview),
+                    ),
+                  ),
+                  if (onRemove case final remove?)
+                    Positioned(
+                      top: 4,
+                      right: 4,
+                      child: IconButton(
+                        tooltip: labels.removePiece(piece.name),
+                        style: IconButton.styleFrom(
+                          backgroundColor: colors.surface,
+                          foregroundColor: colors.onSurface,
                         ),
+                        iconSize: 17,
+                        onPressed: () => remove(index),
+                        icon: const Icon(Icons.close),
                       ),
-                  ],
-                ),
+                    ),
+                ],
               ),
             );
           },

@@ -1,15 +1,62 @@
 import 'dart:math' as math;
-import "dart:typed_data";
 
 import 'package:eshadow/features/creation/assembly_canvas.dart';
 import 'package:eshadow/features/creation/rig_draft.dart';
 import 'package:eshadow/features/creation/rig_editor.dart';
 import 'package:eshadow/features/creation/rig_piece_strip.dart';
+import 'package:flutter/gestures.dart' show PointerDeviceKind;
+import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:image/image.dart' as img;
 import 'package:material_ui/material_ui.dart';
 
 void main() {
+  testWidgets(
+    'Cut thumbnails select the corresponding piece without naming it',
+    (tester) async {
+      await tester.binding.setSurfaceSize(const Size(620, 900));
+      addTearDown(() => tester.binding.setSurfaceSize(null));
+      final draft = RigDraft(100, 100);
+      final image = img.encodePng(img.Image(width: 100, height: 100));
+      await tester.pumpWidget(_editor(draft, image, joints: false));
+      await _trace(tester, .1, .4);
+      await _trace(tester, .6, .9);
+      final first = draft.pieces.first;
+      final second = draft.pieces.last;
+      final tray = find.byType(RigPieceStrip);
+      RigPiece? selected() => tester.widget<RigPieceStrip>(tray).selectedPiece;
+
+      expect(find.text('Piece 1'), findsNothing);
+      expect(selected(), isNull);
+      await tester.sendKeyEvent(LogicalKeyboardKey.tab);
+      await tester.pump();
+      await tester.sendKeyEvent(LogicalKeyboardKey.enter);
+      await tester.pump();
+      expect(selected(), same(first));
+
+      await tester.tap(
+        find.byKey(ObjectKey(second)),
+        kind: PointerDeviceKind.mouse,
+      );
+      await tester.pump();
+      expect(selected(), same(second));
+      await tester.tap(find.byKey(ObjectKey(first)));
+      await tester.pump();
+      expect(selected(), same(first));
+      await tester.tap(find.byTooltip('Remove Piece 2'));
+      await tester.pump();
+      expect(selected(), same(first));
+
+      await _trace(tester, .6, .9);
+      await tester.tap(find.byKey(ObjectKey(draft.pieces.last)));
+      await tester.pump();
+      await tester.tap(find.text('Undo last cut'));
+      await tester.pump();
+      expect(draft.pieces, [first]);
+      expect(selected(), isNull);
+    },
+  );
+
   testWidgets(
     'Lifting saves a cut in the tray, where it can be removed or undone',
     (tester) async {
