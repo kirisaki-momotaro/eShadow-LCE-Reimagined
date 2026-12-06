@@ -20,8 +20,8 @@ Open **Video editor** to play the takes in order. Drag the middle of a clip to m
 
 1. Open **Create a figure**, drop a JPEG or PNG onto the builder, or choose **Open photo**. Give the figure a name. **Crop photo** lets you drag the frame around the part you want to keep. Reopen it and choose **Full photo** to restore the original framing.
 2. Remove its background locally, then switch between **Original** and **Cutout** to compare. Keep the original if you prefer, or save the cutout as a transparent PNG.
-3. On **Cut pieces**, drag the lasso around a moving piece and choose **Finish piece**. The outline snaps to nearby edges. Each piece gets a name automatically. Use the whole image for a single-piece puppet.
-4. On **Add joints**, pick two pieces and mark the pivot on each. Preview the assembly, then save it to the library. **Back** and **Next** preserve the draft while you work.
+3. On **Cut pieces**, drag the edge-assisted lasso around a moving piece. Lift to add it to the tray below the image, where you can remove or undo a cut. Use the whole image for a single-piece puppet.
+4. On **Add joints**, drag pieces into place and tap where two pieces overlap to make a joint. Tap a joint to remove it, or use **Undo last joint**. When all pieces are connected, save the figure to the library. **Back** and **Next** preserve the draft.
 
 Scenery creation uses the first two steps and offers a full backdrop or a movable prop. Creations stay in the local application-support directory. Articulated figures store a PNG atlas and their original-format joint anchors alongside an assembled thumbnail.
 
