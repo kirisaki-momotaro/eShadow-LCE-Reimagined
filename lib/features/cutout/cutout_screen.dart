@@ -14,6 +14,7 @@ import '../creation/rig_editor.dart';
 import 'background_removal.dart';
 import 'cutout_preview.dart';
 import 'photo_drop_card.dart';
+import 'photo_cropper.dart';
 
 enum _Operation { importing, removing, exporting }
 
@@ -51,6 +52,9 @@ class _CutoutScreenState extends State<CutoutScreen> {
   bool _compareOriginal = false;
   int _step = 0;
   RigDraft? _draft;
+  Uint8List? _source;
+  Size _sourceSize = Size.zero;
+  Rect _crop = Rect.zero;
   Uint8List? _original;
   Uint8List? _result;
   String? _filename;
@@ -132,6 +136,19 @@ class _CutoutScreenState extends State<CutoutScreen> {
       codec.dispose();
     }
     if (!mounted) return;
+    if (!await _mayReplacePieces() || !mounted) return;
+    setState(() {
+      _source = _original = png;
+      _sourceSize = Size(draft.width.toDouble(), draft.height.toDouble());
+      _crop = Offset.zero & _sourceSize;
+      _draft = draft;
+      _filename = file.name;
+      _name.text = file.name.replaceFirst(RegExp(r'\.[^.]+$'), '');
+      _result = null;
+    });
+  });
+
+  Future<bool> _mayReplacePieces() async {
     if (_draft?.pieces.isNotEmpty == true) {
       final replace = await showDialog<bool>(
         context: context,
@@ -149,16 +166,39 @@ class _CutoutScreenState extends State<CutoutScreen> {
           ],
         ),
       );
-      if (!mounted || replace != true) return;
+      return mounted && replace == true;
     }
-    setState(() {
-      _original = png;
-      _draft = draft;
-      _filename = file.name;
-      _name.text = file.name.replaceFirst(RegExp(r'\.[^.]+$'), '');
-      _result = null;
+    return true;
+  }
+
+  Future<void> _openCrop() async {
+    final source = _source!;
+    final rect = await Navigator.push<Rect>(
+      context,
+      MaterialPageRoute(
+        builder: (_) =>
+            PhotoCropper(photo: source, size: _sourceSize, initial: _crop),
+      ),
+    );
+    if (rect == null ||
+        rect == _crop ||
+        !mounted ||
+        !await _mayReplacePieces() ||
+        !mounted)
+      return;
+    await _run(_Operation.importing, _Notice.importFailed, () async {
+      final bytes = rect == (Offset.zero & _sourceSize)
+          ? source
+          : await cropPhoto(source, rect);
+      if (!mounted) return;
+      setState(() {
+        _crop = rect;
+        _original = bytes;
+        _result = null;
+        _draft = RigDraft(rect.width.toInt(), rect.height.toInt());
+      });
     });
-  });
+  }
 
   Future<void> _remove() =>
       _run(_Operation.removing, _Notice.removalFailed, () async {
@@ -463,12 +503,20 @@ class _CutoutScreenState extends State<CutoutScreen> {
                           ),
                           onChanged: (_) => setState(() {}),
                         ),
-                        Align(
-                          alignment: Alignment.centerRight,
-                          child: TextButton(
-                            onPressed: busy ? null : _import,
-                            child: Text(labels.replace),
-                          ),
+                        Wrap(
+                          alignment: WrapAlignment.end,
+                          spacing: 8,
+                          children: [
+                            TextButton.icon(
+                              onPressed: busy ? null : _openCrop,
+                              icon: const Icon(Icons.crop),
+                              label: Text(labels.crop),
+                            ),
+                            TextButton(
+                              onPressed: busy ? null : _import,
+                              child: Text(labels.replace),
+                            ),
+                          ],
                         ),
                       ],
                     ),

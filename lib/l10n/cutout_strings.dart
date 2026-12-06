@@ -7,6 +7,14 @@ class CutoutStrings {
 
   String _text(String english, String greek) => _greek ? greek : english;
 
+  String get crop => _text('Crop photo', 'Περικοπή εικόνας');
+  String get cropHint => _text(
+    'Drag a corner to frame your picture.',
+    'Σύρε μια γωνία για να ορίσεις το κάδρο.',
+  );
+  String get applyCrop => _text('Apply crop', 'Εφαρμογή περικοπής');
+  String get reset => _text('Full photo', 'Ολόκληρη εικόνα');
+  String get cleanUp => _text('Clean up', 'Διόρθωση');
   String get next => _text('Next', 'Επόμενο');
   String get importImage => _text('Import image', 'Εισαγωγή εικόνας');
   String get cutPieces => _text('Cut pieces', 'Κοπή κομματιών');

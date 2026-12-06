@@ -6,7 +6,7 @@ eShadow is an offline shadow-puppet studio for desktop, available in English and
 
 Open **Figures** to choose puppets, or **Scenery** to choose a backdrop or prop from the collection of 49 figures and 12 scenery items. Take your selection to the stage and drag a figure to perform. Selected cards stay checked. Choose a checked card again to remove that item from the stage.
 
-Hold any part of a puppet to let it hang and swing under gravity. When you release the last finger, the point you held stays pinned to the stage and the limbs swing down under their own weight. Grab the puppet again to move the pin. Different fingers can hold different figures or different limbs of the same puppet.
+Hold any part of a puppet to let it hang and swing under gravity. When you release the last finger, the point you held stays pinned to the stage and the limbs swing down under their own weight. Grab the puppet again to move the pin. Drag in a continuous circle to roll the whole figure around the grip. Different fingers can hold different figures or different limbs of the same puppet.
 
 Right-click scenery, or press and hold on touch, to **Pin** it in place or **Edit** it. The small editing panel follows the selected item. Click a figure or empty space to dismiss it. Use the minus, plus and rotation buttons, or scroll to resize and drag with the right mouse button to turn. Two fingers can pinch and twist. The ellipsis menu beside **Record** opens **Edit scenery** with the keyboard.
 
@@ -18,7 +18,7 @@ Open **Video editor** to play the takes in order. Drag the middle of a clip to m
 
 ### Make a figure
 
-1. Open **Create a figure**, drop a JPEG or PNG onto the builder, or choose **Open photo**. Give the figure a name.
+1. Open **Create a figure**, drop a JPEG or PNG onto the builder, or choose **Open photo**. Give the figure a name. **Crop photo** lets you drag the frame around the part you want to keep. Reopen it and choose **Full photo** to restore the original framing.
 2. Remove its background locally, then switch between **Original** and **Cutout** to compare. Keep the original if you prefer, or save the cutout as a transparent PNG.
 3. On **Cut pieces**, drag the lasso around a moving piece and choose **Finish piece**. The outline snaps to nearby edges. Each piece gets a name automatically. Use the whole image for a single-piece puppet.
 4. On **Add joints**, pick two pieces and mark the pivot on each. Preview the assembly, then save it to the library. **Back** and **Next** preserve the draft while you work.
