@@ -66,6 +66,7 @@ class StageObject {
   StageObject(this.item, this.parts);
   final CatalogItem item;
   final List<StagePart> parts;
+  double get scale => parts.first.scale;
   bool pinned = false;
   _Grip? _support;
 }
@@ -196,26 +197,79 @@ class StageController extends ChangeNotifier {
     return true;
   }
 
-  bool _flipObject(StageObject object) {
-    if (object.pinned) return false;
-    final grips = _grabs.values.where((g) => g.object == object);
+  Offset _transformPivot(StageObject object) {
     final support =
         object._support ??
-        grips.where((g) => g.joint is _PuppetHinge).firstOrNull;
+        _grabs.values
+            .where((g) => g.object == object && g.joint is _PuppetHinge)
+            .firstOrNull;
+    if (support != null) return support.target;
+    Rect? bounds;
+    for (final part in object.parts) {
+      final angle = part.body.angle;
+      final cos = math.cos(angle).abs(), sin = math.sin(angle).abs();
+      final size = part.size, pos = part.body.position;
+      final rect = Rect.fromCenter(
+        center: Offset(pos.x, pos.y),
+        width: cos * size.width + sin * size.height,
+        height: sin * size.width + cos * size.height,
+      );
+      bounds = bounds?.expandToInclude(rect) ?? rect;
+    }
+    return bounds!.center;
+  }
+
+  void scaleFigure(StageObject figure, double factor) {
+    if (!figure.item.isFigure ||
+        !objects.contains(figure) ||
+        figure.pinned ||
+        !factor.isFinite ||
+        factor <= 0)
+      return;
+    final next = (figure.scale * factor).clamp(0.15, 5.0);
+    final ratio = next / figure.scale;
+    if (ratio == 1) return;
+    final pivot = _vector(_transformPivot(figure));
+    final bodies = figure.parts.map((p) => p.body).toSet();
+    final asleep = bodies.where((b) => !b.isAwake).toList();
+    for (final part in figure.parts) {
+      final b = part.body;
+      final velocity = b.linearVelocity.clone(), spin = b.angularVelocity;
+      final position = pivot + (b.position - pivot) * ratio;
+      final mass = physics.MassData()
+        ..mass = b.mass
+        ..I = b.getInertia() * ratio * ratio;
+      mass.center.setFrom(b.sweep.localCenter * ratio);
+      part.scale = next;
+      // Replace the broad-phase fixture as well as the visible and mass geometry.
+      b.destroyFixture(b.fixtures.single);
+      _attachBox(b, part.size);
+      b.setMassData(mass);
+      b.setTransform(position, b.angle);
+      b.linearVelocity.setFrom(velocity * ratio);
+      b.angularVelocity = spin;
+      b.gravityOverride?.scale(ratio);
+    }
+    for (final joint in bodies.expand((b) => b.joints).toSet()) {
+      if (bodies.contains(joint.bodyA)) joint.localAnchorA.scale(ratio);
+      if (bodies.contains(joint.bodyB)) joint.localAnchorB.scale(ratio);
+      if (joint is _PuppetHinge) {
+        if (joint.motorEnabled)
+          joint.setMaxMotorTorque(joint.maxMotorTorque * ratio * ratio);
+        joint.resetVelocitySolver();
+      }
+    }
+    for (final b in asleep) {
+      b.setAwake(false);
+    }
+    notifyListeners();
+  }
+
+  bool _flipObject(StageObject object) {
+    if (object.pinned) return false;
     final bodies = object.parts.map((p) => p.body).toSet();
     final joints = bodies.expand((b) => b.joints).toSet();
-    var left = double.infinity, right = double.negativeInfinity;
-    for (final p in object.parts) {
-      final angle = p.body.angle;
-      final extent =
-          (math.cos(angle).abs() * p.size.width +
-              math.sin(angle).abs() * p.size.height) /
-          2;
-      left = math.min(left, p.body.position.x - extent);
-      right = math.max(right, p.body.position.x + extent);
-    }
-    // A held or parked pin is the mirror axis. Unheld artwork turns in its own bounds.
-    final axis = support?.target.dx ?? (left + right) / 2;
+    final axis = _transformPivot(object).dx;
     for (final part in object.parts) {
       final b = part.body;
       final velocity = b.linearVelocity.clone();
@@ -328,6 +382,11 @@ class StageController extends ChangeNotifier {
         fixedRotation: scenery,
       ),
     );
+    _attachBox(body, size);
+    return StagePart(source, size, body);
+  }
+
+  void _attachBox(physics.Body body, Size size) {
     final shape = physics.PolygonShape()
       ..setAsBoxXY(size.width / 2, size.height / 2);
     // Puppets pass in front of one another like separate layers of a shadow screen.
@@ -338,7 +397,6 @@ class StageController extends ChangeNotifier {
         filter: physics.Filter()..maskBits = 0,
       ),
     );
-    return StagePart(source, size, body);
   }
 
   void addFigure(CatalogItem item) {
