@@ -8,8 +8,8 @@ class RigStrings {
   String _text(String english, String greek) => _greek ? greek : english;
 
   String get cutHint => _text(
-    'Tap around a piece to trace its outline, then select Finish piece.',
-    'Πάτησε γύρω από ένα κομμάτι για να σχεδιάσεις το περίγραμμά του και μετά επίλεξε Ολοκλήρωση κομματιού.',
+    'Drag around one piece. The lasso follows nearby edges.',
+    'Σύρε γύρω από ένα κομμάτι. Το λάσο ακολουθεί τα κοντινά περιγράμματα.',
   );
   String get wholeImage => _text('Use whole image', 'Χρήση ολόκληρης εικόνας');
   String get connectAll => _text(
@@ -18,13 +18,13 @@ class RigStrings {
   );
   String get finishPiece => _text('Finish piece', 'Ολοκλήρωση κομματιού');
   String get undoPoint => _text('Undo point', 'Αναίρεση σημείου');
-  String get pieceName => _text('Piece name', 'Όνομα κομματιού');
+  String get clearOutline => _text('Clear outline', 'Καθαρισμός περιγράμματος');
   String piece(int index) => _text('Piece $index', 'Κομμάτι $index');
   String get pieces => _text('Pieces', 'Κομμάτια');
   String get remove => _text('Remove', 'Αφαίρεση');
   String get outlineError => _text(
-    'Check the outline and give the piece a unique name.',
-    'Έλεγξε το περίγραμμα και δώσε στο κομμάτι ένα μοναδικό όνομα.',
+    'Trace a closed outline around one piece.',
+    'Σχεδίασε ένα κλειστό περίγραμμα γύρω από ένα κομμάτι.',
   );
   String get jointHint => _text(
     'Choose two pieces, then tap a pivot on each piece.',

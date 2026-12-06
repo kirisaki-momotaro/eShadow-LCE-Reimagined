@@ -5,6 +5,57 @@ import 'package:image/image.dart' as img;
 import 'package:material_ui/material_ui.dart';
 
 void main() {
+  testWidgets('Freehand lasso clears and saves a piece without a name field', (
+    tester,
+  ) async {
+    await tester.binding.setSurfaceSize(const Size(620, 900));
+    addTearDown(() => tester.binding.setSurfaceSize(null));
+    final draft = RigDraft(100, 100);
+    final image = img.encodePng(img.Image(width: 100, height: 100));
+    await tester.pumpWidget(
+      MaterialApp(
+        home: Scaffold(
+          body: RigEditor(
+            draft: draft,
+            image: image,
+            joints: false,
+            onChanged: () {},
+          ),
+        ),
+      ),
+    );
+    expect(find.byType(TextField), findsNothing);
+    final canvas = tester.getRect(find.byKey(const ValueKey('rig-canvas')));
+    final finish = find.widgetWithText(FilledButton, 'Finish piece');
+
+    Offset point(double x, double y) =>
+        canvas.topLeft + Offset(canvas.width * x, canvas.height * y);
+    Future<void> trace() async {
+      final stroke = await tester.startGesture(point(.2, .2));
+      for (final corner in [point(.6, .2), point(.6, .7), point(.2, .7)]) {
+        await stroke.moveTo(corner);
+        await tester.pump();
+      }
+      await stroke.up();
+      await tester.pump();
+    }
+
+    await trace();
+    expect(tester.widget<FilledButton>(finish).onPressed, isNotNull);
+    await tester.tap(find.text('Clear outline'));
+    await tester.pump();
+    expect(draft.pieces, isEmpty);
+    expect(tester.widget<FilledButton>(finish).onPressed, isNull);
+    await trace();
+    await tester.tap(finish);
+    await tester.pump();
+    final piece = draft.pieces.single;
+    expect(piece.name, 'Piece 1');
+    expect(piece.bounds.width, closeTo(40, 2));
+    expect(piece.bounds.height, closeTo(50, 2));
+    expect(tester.takeException(), isNull);
+  });
+
   testWidgets(
     'Traces disconnected pieces, joins pivots, and previews assembly',
     (tester) async {

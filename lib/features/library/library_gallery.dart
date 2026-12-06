@@ -23,7 +23,8 @@ class LibraryGallery extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final colors = Theme.of(context).colorScheme;
+    final theme = Theme.of(context);
+    final colors = theme.colorScheme;
     final labels = StudioStrings(Localizations.localeOf(context));
 
     return LayoutBuilder(
@@ -39,7 +40,7 @@ class LibraryGallery extends StatelessWidget {
           key: PageStorageKey(isFigure),
           slivers: [
             SliverPadding(
-              padding: EdgeInsets.fromLTRB(inset, compact ? 30 : 40, inset, 24),
+              padding: EdgeInsets.fromLTRB(inset, compact ? 24 : 34, inset, 24),
               sliver: SliverToBoxAdapter(
                 child: Wrap(
                   spacing: 24,
@@ -56,11 +57,12 @@ class LibraryGallery extends StatelessWidget {
                             header: true,
                             child: Text(
                               isFigure ? labels.figures : labels.scenery,
-                              style: TextStyle(
-                                fontSize: compact ? 45 : 64,
-                                height: 1.1,
-                                letterSpacing: compact ? -2.0 : -3.4,
-                                fontWeight: FontWeight.w800,
+                              style: theme.textTheme.displayMedium?.copyWith(
+                                color: colors.onSurface,
+                                fontFamily: 'serif',
+                                fontSize: compact ? 43 : 59,
+                                height: 1.07,
+                                letterSpacing: compact ? -1.6 : -2.2,
                               ),
                             ),
                           ),
@@ -96,11 +98,11 @@ class LibraryGallery extends StatelessWidget {
               padding: EdgeInsets.fromLTRB(inset, 0, inset, 30),
               sliver: SliverGrid.builder(
                 gridDelegate: SliverGridDelegateWithFixedCrossAxisCount(
-                  crossAxisCount: (width / 224).floor().clamp(2, 5),
-                  crossAxisSpacing: 16,
-                  mainAxisSpacing: 16,
+                  crossAxisCount: (width / 210).floor().clamp(2, 5),
+                  crossAxisSpacing: 14,
+                  mainAxisSpacing: 18,
                   mainAxisExtent:
-                      (compact ? 198 : 225) +
+                      (compact ? 206 : 238) +
                       (MediaQuery.textScalerOf(context).scale(30) - 30),
                 ),
                 itemCount: items.length,
@@ -136,82 +138,89 @@ class _LibraryTile extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final colors = Theme.of(context).colorScheme;
+    final theme = Theme.of(context);
+    final colors = theme.colorScheme;
     final locale = Localizations.localeOf(context);
     final labels = StudioStrings(locale);
     final name = item.nameFor(locale);
-    final shape = RoundedRectangleBorder(
-      borderRadius: BorderRadius.circular(10),
-      side: BorderSide(
-        color: selected ? colors.primary : colors.outlineVariant,
-        width: selected ? 2 : 1,
-      ),
-    );
+    final mat = colors.surfaceContainerHighest;
 
     return Semantics(
       button: true,
       selected: selected,
       child: Material(
-        color: Colors.white,
-        shape: shape,
-        clipBehavior: Clip.antiAlias,
+        type: MaterialType.transparency,
         child: InkWell(
           onTap: onTap,
           mouseCursor: SystemMouseCursors.click,
+          borderRadius: BorderRadius.circular(9),
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.stretch,
             children: [
               Expanded(
-                child: Stack(
-                  fit: StackFit.expand,
-                  children: [
-                    Ink(
-                      decoration: const BoxDecoration(
-                        gradient: RadialGradient(
-                          colors: [Color(0xfffaf9f7), Color(0xffeeebe6)],
-                          radius: .85,
-                        ),
-                      ),
+                child: DecoratedBox(
+                  position: DecorationPosition.foreground,
+                  decoration: BoxDecoration(
+                    borderRadius: BorderRadius.circular(9),
+                    border: Border.all(
+                      color: selected ? colors.primary : colors.outlineVariant,
+                      width: selected ? 2 : 1,
                     ),
-                    Padding(
-                      padding: EdgeInsets.all(item.isFigure ? 16 : 12),
-                      child: Image(
-                        image: item.thumbnailProvider,
-                        excludeFromSemantics: true,
-                        fit: BoxFit.contain,
-                        errorBuilder: (context, error, stackTrace) => Icon(
-                          Icons.broken_image_outlined,
-                          color: colors.onSurfaceVariant,
-                        ),
-                      ),
-                    ),
-                    if (selected)
-                      Positioned(
-                        top: 10,
-                        right: 10,
-                        child: DecoratedBox(
-                          decoration: BoxDecoration(
-                            shape: BoxShape.circle,
-                            color: colors.primary,
-                          ),
-                          child: SizedBox.square(
-                            dimension: 28,
-                            child: Icon(
-                              Icons.check,
-                              color: colors.onPrimary,
-                              size: 16,
+                  ),
+                  child: ClipRRect(
+                    borderRadius: BorderRadius.circular(9),
+                    child: Stack(
+                      fit: StackFit.expand,
+                      children: [
+                        ColoredBox(color: mat),
+                        Padding(
+                          padding: EdgeInsets.all(item.isFigure ? 9 : 12),
+                          child: Image(
+                            image: ResizeImage.resizeIfNeeded(
+                              420,
+                              null,
+                              item.isFigure || item.fullScreenScenery
+                                  ? item.thumbnailProvider
+                                  : item.imageProvider,
+                            ),
+                            color: item.isFigure && item.imagePath == null
+                                ? mat
+                                : null,
+                            colorBlendMode: BlendMode.modulate,
+                            excludeFromSemantics: true,
+                            fit: BoxFit.contain,
+                            errorBuilder: (context, error, stackTrace) => Icon(
+                              Icons.broken_image_outlined,
+                              color: colors.onSurfaceVariant,
                             ),
                           ),
                         ),
-                      ),
-                  ],
+                        if (selected)
+                          Positioned(
+                            top: 9,
+                            right: 9,
+                            child: DecoratedBox(
+                              decoration: BoxDecoration(
+                                shape: BoxShape.circle,
+                                color: colors.primary,
+                              ),
+                              child: SizedBox.square(
+                                dimension: 28,
+                                child: Icon(
+                                  Icons.check,
+                                  color: colors.onPrimary,
+                                  size: 16,
+                                ),
+                              ),
+                            ),
+                          ),
+                      ],
+                    ),
+                  ),
                 ),
               ),
               Padding(
-                padding: const EdgeInsets.symmetric(
-                  horizontal: 14,
-                  vertical: 10,
-                ),
+                padding: const EdgeInsets.fromLTRB(2, 7, 2, 4),
                 child: Column(
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
@@ -219,17 +228,15 @@ class _LibraryTile extends StatelessWidget {
                       name,
                       maxLines: 2,
                       overflow: TextOverflow.ellipsis,
-                      style: const TextStyle(
-                        fontSize: 15,
+                      style: theme.textTheme.titleSmall?.copyWith(
                         fontWeight: FontWeight.w700,
                       ),
                     ),
                     if (!item.isFigure)
                       Text(
                         item.fullScreenScenery ? labels.backdrop : labels.prop,
-                        style: TextStyle(
+                        style: theme.textTheme.labelMedium?.copyWith(
                           color: colors.onSurfaceVariant,
-                          fontSize: 12,
                         ),
                       ),
                   ],

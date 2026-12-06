@@ -1,9 +1,12 @@
+import 'dart:math' as math;
 import 'dart:typed_data';
 import 'dart:ui' as ui;
 
+import 'package:flutter/gestures.dart';
 import 'package:material_ui/material_ui.dart';
 
 import '../../l10n/rig_strings.dart';
+import 'lasso_edges.dart';
 import 'rig_draft.dart';
 
 class RigEditor extends StatefulWidget {
@@ -25,9 +28,12 @@ class RigEditor extends StatefulWidget {
 }
 
 class _RigEditorState extends State<RigEditor> {
-  final _name = TextEditingController();
   final _outline = <Offset>[];
   ui.Image? _photo;
+  LassoEdges? _edges;
+  List<Offset>? _beforeStroke;
+  Offset? _lastStrokePoint;
+  bool _freehand = false;
   bool _imageFailed = false;
   bool _preview = false;
   bool _invalid = false;
@@ -50,11 +56,13 @@ class _RigEditorState extends State<RigEditor> {
     if (oldWidget.image != widget.image) {
       _photo?.dispose();
       _photo = null;
+      _edges = null;
+      _clearOutline();
       _imageFailed = false;
       _decode(widget.image);
     }
     if (oldWidget.draft != widget.draft || oldWidget.joints != widget.joints) {
-      _outline.clear();
+      _clearOutline();
       _resetJoint();
       _preview = false;
       _invalid = false;
@@ -72,7 +80,6 @@ class _RigEditorState extends State<RigEditor> {
 
   @override
   void dispose() {
-    _name.dispose();
     _photo?.dispose();
     super.dispose();
   }
@@ -82,6 +89,16 @@ class _RigEditorState extends State<RigEditor> {
       final codec = await ui.instantiateImageCodec(bytes);
       try {
         final image = (await codec.getNextFrame()).image;
+        ByteData? rgba;
+        if (!widget.joints) {
+          try {
+            rgba = await image.toByteData(
+              format: ui.ImageByteFormat.rawStraightRgba,
+            );
+          } catch (error) {
+            debugPrint('Could not inspect figure edges: $error');
+          }
+        }
         if (!mounted || widget.image != bytes) {
           image.dispose();
           return;
@@ -89,6 +106,16 @@ class _RigEditorState extends State<RigEditor> {
         setState(() {
           _photo?.dispose();
           _photo = image;
+          _edges = rgba == null
+              ? null
+              : LassoEdges(
+                  image.width,
+                  image.height,
+                  rgba.buffer.asUint8List(
+                    rgba.offsetInBytes,
+                    rgba.lengthInBytes,
+                  ),
+                );
         });
       } finally {
         codec.dispose();
@@ -107,25 +134,90 @@ class _RigEditorState extends State<RigEditor> {
   }
 
   void _finishPiece(RigStrings labels) {
-    var name = _name.text.trim();
-    if (name.isEmpty) {
-      final names = _draft.pieces.map((piece) => piece.name).toSet();
-      var number = _draft.pieces.length + 1;
-      while (names.contains(labels.piece(number))) {
-        number++;
-      }
-      name = labels.piece(number);
-    }
-    if (!_draft.addPiece(name, List.of(_outline))) {
+    if (!_draft.addPiece(_nextPieceName(labels), List.of(_outline))) {
       setState(() => _invalid = true);
       return;
     }
-    _changed(() {
+    _changed(_clearOutline);
+  }
+
+  String _nextPieceName(RigStrings labels) {
+    final names = _draft.pieces.map((piece) => piece.name).toSet();
+    var number = _draft.pieces.length + 1;
+    while (names.contains(labels.piece(number))) {
+      number++;
+    }
+    return labels.piece(number);
+  }
+
+  void _clearOutline() {
+    _outline.clear();
+    _beforeStroke = null;
+    _lastStrokePoint = null;
+    _freehand = false;
+    _invalid = false;
+  }
+
+  void _startStroke(Offset point, double scale) {
+    setState(() {
+      _beforeStroke = List.of(_outline);
       _outline.clear();
-      _name.clear();
+      _freehand = true;
       _invalid = false;
+      _lastStrokePoint = point;
+      _outline.add(_snap(point, scale));
     });
   }
+
+  void _extendStroke(Offset point, double scale) {
+    final start = _lastStrokePoint;
+    if (start == null) return;
+    final distance = (point - start).distance * scale;
+    if (distance < 3) return;
+    final steps = (distance / 5).ceil().clamp(1, 24);
+    setState(() {
+      for (var i = 1; i <= steps; i++) {
+        final snapped = _snap(Offset.lerp(start, point, i / steps)!, scale);
+        if ((snapped - _outline.last).distance * scale >= 2) {
+          _outline.add(snapped);
+        }
+      }
+      _lastStrokePoint = point;
+    });
+  }
+
+  Offset _snap(Offset point, double scale) {
+    final edges = _edges;
+    if (edges == null) return point;
+    // Keep assistance within a small distance on screen even when the photo is scaled.
+    final radius = (8 / scale).round().clamp(2, 20);
+    final sourceScale = Offset(
+      edges.width / _draft.width,
+      edges.height / _draft.height,
+    );
+    final snapped = edges.snap(
+      Offset(point.dx * sourceScale.dx, point.dy * sourceScale.dy),
+      radius,
+    );
+    return Offset(snapped.dx / sourceScale.dx, snapped.dy / sourceScale.dy);
+  }
+
+  void _endStroke() => setState(() {
+    _beforeStroke = null;
+    _lastStrokePoint = null;
+  });
+
+  void _cancelStroke() => setState(() {
+    final old = _beforeStroke;
+    if (old == null) return;
+    _clearOutline();
+    _outline.addAll(old);
+  });
+
+  Offset _sourcePoint(Offset point, Size canvas, Size photo) => Offset(
+    (point.dx * photo.width / canvas.width).clamp(0, photo.width),
+    (point.dy * photo.height / canvas.height).clamp(0, photo.height),
+  );
 
   void _resetJoint() {
     _first = null;
@@ -178,101 +270,157 @@ class _RigEditorState extends State<RigEditor> {
   Widget build(BuildContext context) {
     final labels = RigStrings(Localizations.localeOf(context));
     final colors = Theme.of(context).colorScheme;
-    final size = Size(_draft.width.toDouble(), _draft.height.toDouble());
-    final tools = widget.joints ? _jointTools(labels) : _cutTools(labels);
+    final photoSize = Size(_draft.width.toDouble(), _draft.height.toDouble());
     final frame = _preview && _draft.pieces.isNotEmpty
         ? _draft.pieces
               .map((piece) => piece.bounds.shift(piece.translation))
               .reduce((first, second) => first.expandToInclude(second))
-        : Offset.zero & size;
-    final canvas = ColoredBox(
-      color: colors.surfaceContainerHighest,
-      child: SizedBox(
-        height: 440,
-        child: Center(
-          child: Padding(
-            padding: const EdgeInsets.all(14),
-            child: AspectRatio(
-              aspectRatio: frame.size.aspectRatio,
-              child: LayoutBuilder(
-                builder: (context, constraints) {
-                  final canvasSize = constraints.biggest;
-                  return Semantics(
-                    image: true,
-                    label: _preview ? labels.assembled : labels.source,
-                    child: GestureDetector(
-                      key: const ValueKey('rig-canvas'),
-                      behavior: HitTestBehavior.opaque,
-                      onTapUp: _preview || _imageFailed
-                          ? null
-                          : (event) => _tap(
-                              Offset(
-                                event.localPosition.dx *
-                                    frame.width /
-                                    canvasSize.width,
-                                event.localPosition.dy *
-                                    frame.height /
-                                    canvasSize.height,
-                              ),
-                            ),
-                      child: _imageFailed
-                          ? Center(child: Text(labels.imageError))
-                          : CustomPaint(
-                              painter: _RigPainter(
-                                photo: _photo,
-                                sourceSize: size,
-                                frame: frame,
-                                draft: _draft,
-                                outline: _outline,
-                                activePiece: _activePiece,
-                                firstPivot: _firstPivot,
-                                secondPivot: _secondPivot,
-                                preview: _preview,
-                              ),
-                            ),
-                    ),
-                  );
-                },
-              ),
-            ),
-          ),
-        ),
+        : Offset.zero & photoSize;
+    final panel = DecoratedBox(
+      decoration: BoxDecoration(
+        color: colors.surface,
+        borderRadius: BorderRadius.circular(9),
+        border: Border.all(color: colors.outlineVariant),
+      ),
+      child: Padding(
+        padding: const EdgeInsets.all(18),
+        child: widget.joints ? _jointTools(labels) : _cutTools(labels),
       ),
     );
 
     return LayoutBuilder(
       builder: (context, constraints) {
-        final wide = constraints.maxWidth >= 760;
-        return SingleChildScrollView(
-          padding: const EdgeInsets.fromLTRB(24, 12, 24, 24),
+        final wide =
+            constraints.maxWidth >= 820 && constraints.maxHeight >= 370;
+        final inset = wide ? 28.0 : 16.0;
+        final maxHeight = wide
+            ? math.min(540.0, constraints.maxHeight - 2 * inset)
+            : math.min(390.0, constraints.maxWidth * .66);
+        final canvas = _workSurface(
+          labels,
+          colors,
+          photoSize,
+          frame,
+          maxHeight,
+        );
+        return Padding(
+          padding: EdgeInsets.fromLTRB(inset, 12, inset, inset),
           child: wide
               ? Row(
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
                     Expanded(child: canvas),
-                    const SizedBox(width: 24),
-                    SizedBox(width: 280, child: tools),
+                    const SizedBox(width: 20),
+                    SizedBox(
+                      width: 292,
+                      child: SingleChildScrollView(child: panel),
+                    ),
                   ],
                 )
-              : Column(
-                  crossAxisAlignment: CrossAxisAlignment.stretch,
-                  children: [canvas, const SizedBox(height: 16), tools],
+              : SingleChildScrollView(
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.stretch,
+                    children: [canvas, const SizedBox(height: 14), panel],
+                  ),
                 ),
         );
       },
     );
   }
 
+  Widget _workSurface(
+    RigStrings labels,
+    ColorScheme colors,
+    Size photoSize,
+    Rect frame,
+    double height,
+  ) {
+    final editable = !_preview && !_imageFailed;
+    final canDraw = editable && !widget.joints;
+    return SizedBox(
+      height: height,
+      child: DecoratedBox(
+        decoration: BoxDecoration(
+          color: colors.inverseSurface,
+          borderRadius: BorderRadius.circular(9),
+        ),
+        child: Center(
+          child: Padding(
+            padding: const EdgeInsets.all(18),
+            child: AspectRatio(
+              aspectRatio: frame.size.aspectRatio,
+              child: ColoredBox(
+                color: colors.surfaceContainerHighest,
+                child: LayoutBuilder(
+                  builder: (context, constraints) {
+                    final canvasSize = constraints.biggest;
+                    final scale = canvasSize.width / frame.width;
+                    Offset sourcePoint(Offset point) =>
+                        _sourcePoint(point, canvasSize, frame.size);
+                    return Semantics(
+                      image: true,
+                      label: _preview ? labels.assembled : labels.source,
+                      child: MouseRegion(
+                        cursor: editable
+                            ? SystemMouseCursors.precise
+                            : MouseCursor.defer,
+                        child: GestureDetector(
+                          key: const ValueKey('rig-canvas'),
+                          behavior: HitTestBehavior.opaque,
+                          dragStartBehavior: DragStartBehavior.down,
+                          onTapUp: editable
+                              ? (event) =>
+                                    _tap(sourcePoint(event.localPosition))
+                              : null,
+                          onPanStart: canDraw
+                              ? (event) => _startStroke(
+                                  sourcePoint(event.localPosition),
+                                  scale,
+                                )
+                              : null,
+                          onPanUpdate: canDraw
+                              ? (event) => _extendStroke(
+                                  sourcePoint(event.localPosition),
+                                  scale,
+                                )
+                              : null,
+                          onPanEnd: canDraw ? (_) => _endStroke() : null,
+                          onPanCancel: canDraw ? _cancelStroke : null,
+                          child: _imageFailed
+                              ? Center(child: Text(labels.imageError))
+                              : CustomPaint(
+                                  painter: _RigPainter(
+                                    photo: _photo,
+                                    sourceSize: photoSize,
+                                    frame: frame,
+                                    draft: _draft,
+                                    outline: _outline,
+                                    freehand: _freehand,
+                                    drawing: _lastStrokePoint != null,
+                                    activePiece: _activePiece,
+                                    firstPivot: _firstPivot,
+                                    secondPivot: _secondPivot,
+                                    preview: _preview,
+                                  ),
+                                ),
+                        ),
+                      ),
+                    );
+                  },
+                ),
+              ),
+            ),
+          ),
+        ),
+      ),
+    );
+  }
+
   Widget _cutTools(RigStrings labels) => Column(
     crossAxisAlignment: CrossAxisAlignment.stretch,
     children: [
-      Text(labels.cutHint),
+      _instruction(labels.cutHint),
       const SizedBox(height: 16),
-      TextField(
-        controller: _name,
-        decoration: InputDecoration(labelText: labels.pieceName),
-      ),
-      const SizedBox(height: 12),
       Wrap(
         spacing: 8,
         runSpacing: 8,
@@ -292,17 +440,19 @@ class _RigEditorState extends State<RigEditor> {
           ),
         ],
       ),
+      if (_outline.isNotEmpty)
+        TextButton(
+          onPressed: () => setState(_clearOutline),
+          child: Text(labels.clearOutline),
+        ),
       if (_invalid) _error(labels.outlineError),
       if (_draft.pieces.isEmpty)
         Align(
           alignment: Alignment.centerLeft,
           child: TextButton(
             onPressed: () => _changed(() {
-              final name = _name.text.trim();
-              _draft.useWholeImage(name.isEmpty ? labels.piece(1) : name);
-              _outline.clear();
-              _name.clear();
-              _invalid = false;
+              _draft.useWholeImage(_nextPieceName(labels));
+              _clearOutline();
             }),
             child: Text(labels.wholeImage),
           ),
@@ -329,7 +479,7 @@ class _RigEditorState extends State<RigEditor> {
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
         if (!_preview) ...[
-          Text(
+          _instruction(
             active != null
                 ? labels.pivotOn(active.name)
                 : _secondPivot != null
@@ -441,6 +591,11 @@ class _RigEditorState extends State<RigEditor> {
     ),
   );
 
+  Widget _instruction(String message) => Semantics(
+    liveRegion: true,
+    child: Text(message, style: Theme.of(context).textTheme.bodyLarge),
+  );
+
   Widget _error(String message) => Semantics(
     liveRegion: true,
     child: Text(
@@ -467,6 +622,8 @@ class _RigPainter extends CustomPainter {
     required this.frame,
     required this.draft,
     required this.outline,
+    required this.freehand,
+    required this.drawing,
     required this.activePiece,
     required this.firstPivot,
     required this.secondPivot,
@@ -478,6 +635,7 @@ class _RigPainter extends CustomPainter {
   final Rect frame;
   final RigDraft draft;
   final List<Offset> outline;
+  final bool freehand, drawing;
   final RigPiece? activePiece;
   final Offset? firstPivot;
   final Offset? secondPivot;
@@ -514,7 +672,7 @@ class _RigPainter extends CustomPainter {
     }
 
     _paintPhoto(canvas);
-    void line(Path path, double width) {
+    void line(Path path, double width, {bool active = false}) {
       final stroke = Paint()
         ..style = PaintingStyle.stroke
         ..strokeJoin = StrokeJoin.round
@@ -523,27 +681,29 @@ class _RigPainter extends CustomPainter {
       canvas.drawPath(path, stroke);
       stroke
         ..strokeWidth = width / scale
-        ..color = Colors.black;
+        ..color = active ? Colors.black : const Color(0xff444444);
       canvas.drawPath(path, stroke);
     }
 
     void mark(Offset point) {
-      canvas.drawCircle(point, 5 / scale, Paint()..color = Colors.white);
-      canvas.drawCircle(point, 3 / scale, Paint()..color = Colors.black);
+      canvas.drawCircle(point, 6 / scale, Paint()..color = Colors.white);
+      canvas.drawCircle(point, 4 / scale, Paint()..color = Colors.black);
+      canvas.drawCircle(point, 1.5 / scale, Paint()..color = Colors.white);
     }
 
     for (final piece in draft.pieces) {
       final path = _polygon(piece.outline);
       if (piece == activePiece) {
-        canvas.drawPath(path, Paint()..color = const Color(0x35000000));
+        canvas.drawPath(path, Paint()..color = const Color(0x30000000));
       }
-      line(path, piece == activePiece ? 3 : 1);
+      line(path, piece == activePiece ? 3 : 1, active: piece == activePiece);
     }
     if (outline.isNotEmpty) {
-      final path = _polygon(outline);
-      canvas.drawPath(path, Paint()..color = const Color(0x35000000));
-      line(path, 2);
-      for (final point in outline) {
+      final path = Path()..addPolygon(outline, !drawing && outline.length > 2);
+      if (!drawing)
+        canvas.drawPath(path, Paint()..color = const Color(0x30000000));
+      line(path, 2, active: true);
+      for (final point in freehand ? [outline.first, outline.last] : outline) {
         mark(point);
       }
     }
