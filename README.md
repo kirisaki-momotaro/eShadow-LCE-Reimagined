@@ -19,8 +19,8 @@ Open **Video editor** to play the takes in order. Drag either end of a selected 
 ### Make a figure
 
 1. Open **Create a figure**, drop a JPEG or PNG onto the builder, or choose **Open photo**. Give the figure a name.
-2. Remove its background locally, then switch between **Original** and **Cutout** to compare. You can also keep the original. You can also save a transparent PNG here.
-3. On **Cut pieces**, trace around each moving piece and finish its outline. Use the whole image for a single-piece puppet.
+2. Remove its background locally, then switch between **Original** and **Cutout** to compare. Keep the original if you prefer, or save the cutout as a transparent PNG.
+3. On **Cut pieces**, drag the lasso around a moving piece and choose **Finish piece**. The outline snaps to nearby edges. Each piece gets a name automatically. Use the whole image for a single-piece puppet.
 4. On **Add joints**, pick two pieces and mark the pivot on each. Preview the assembly, then save it to the library. **Back** and **Next** preserve the draft while you work.
 
 Scenery creation uses the first two steps and offers a full backdrop or a movable prop. Creations stay in the local application-support directory. Articulated figures store a PNG atlas and their original-format joint anchors alongside an assembled thumbnail.
