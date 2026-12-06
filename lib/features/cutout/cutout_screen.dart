@@ -262,6 +262,9 @@ class _CutoutScreenState extends State<CutoutScreen> {
         (_step < 2 ||
             (_step == 2 ? _draft!.pieces.isNotEmpty : _draft!.connected));
     final colors = Theme.of(context).colorScheme;
+    final width = MediaQuery.sizeOf(context).width;
+    final margin = ((width - 1060) / 2).clamp(16.0, double.infinity);
+    final compact = width < 760;
     return Scaffold(
       body: SafeArea(
         child: Column(
@@ -270,10 +273,7 @@ class _CutoutScreenState extends State<CutoutScreen> {
             ColoredBox(
               color: const Color(0xff232323),
               child: Padding(
-                padding: const EdgeInsets.symmetric(
-                  horizontal: 22,
-                  vertical: 12,
-                ),
+                padding: EdgeInsets.symmetric(horizontal: margin, vertical: 12),
                 child: Wrap(
                   spacing: 24,
                   runSpacing: 10,
@@ -295,6 +295,7 @@ class _CutoutScreenState extends State<CutoutScreen> {
                         for (var i = 0; i < steps.length; i++)
                           Semantics(
                             selected: i == _step,
+                            label: compact && i != _step ? steps[i] : null,
                             child: DecoratedBox(
                               decoration: BoxDecoration(
                                 color: i == _step
@@ -308,7 +309,9 @@ class _CutoutScreenState extends State<CutoutScreen> {
                                   vertical: 6,
                                 ),
                                 child: Text(
-                                  '${i + 1}. ${steps[i]}',
+                                  compact && i != _step
+                                      ? '${i + 1}'
+                                      : '${i + 1}. ${steps[i]}',
                                   style: TextStyle(
                                     color: i == _step
                                         ? colors.onSurface
@@ -329,25 +332,30 @@ class _CutoutScreenState extends State<CutoutScreen> {
             ),
             const Divider(height: 1),
             Expanded(
-              child: IndexedStack(
-                index: _step,
-                sizing: StackFit.expand,
-                children: [
-                  _importPage(labels, busy),
-                  _backgroundPage(labels, busy),
-                  if (widget.isFigure)
-                    for (final joints in [false, true])
-                      if (_draft != null)
-                        RigEditor(
-                          key: ValueKey((_draft, joints)),
-                          draft: _draft!,
-                          image: _result ?? _original!,
-                          joints: joints,
-                          onChanged: () => setState(() {}),
-                        )
-                      else
-                        const SizedBox.shrink(),
-                ],
+              child: Center(
+                child: ConstrainedBox(
+                  constraints: const BoxConstraints(maxWidth: 1100),
+                  child: IndexedStack(
+                    index: _step,
+                    sizing: StackFit.expand,
+                    children: [
+                      _importPage(labels, busy),
+                      _backgroundPage(labels, busy),
+                      if (widget.isFigure)
+                        for (final joints in [false, true])
+                          if (_draft != null)
+                            RigEditor(
+                              key: ValueKey((_draft, joints)),
+                              draft: _draft!,
+                              image: _result ?? _original!,
+                              joints: joints,
+                              onChanged: () => setState(() {}),
+                            )
+                          else
+                            const SizedBox.shrink(),
+                    ],
+                  ),
+                ),
               ),
             ),
             if (_status case final status?)
@@ -361,11 +369,12 @@ class _CutoutScreenState extends State<CutoutScreen> {
             if (busy) const LinearProgressIndicator(),
             const Divider(height: 1),
             Padding(
-              padding: const EdgeInsets.symmetric(horizontal: 20, vertical: 8),
+              padding: EdgeInsets.symmetric(horizontal: margin, vertical: 8),
               child: Row(
                 mainAxisAlignment: MainAxisAlignment.spaceBetween,
                 children: [
-                  TextButton(
+                  TextButton.icon(
+                    icon: const Icon(Icons.arrow_back_rounded, size: 18),
                     onPressed: busy
                         ? null
                         : () {
@@ -375,16 +384,23 @@ class _CutoutScreenState extends State<CutoutScreen> {
                               _go(_step - 1);
                             }
                           },
-                    child: Text(labels.back),
+                    label: Text(labels.back),
                   ),
                   if (_original != null)
-                    FilledButton(
+                    FilledButton.icon(
+                      icon: Icon(
+                        last
+                            ? Icons.check_rounded
+                            : Icons.arrow_forward_rounded,
+                        size: 18,
+                      ),
+                      iconAlignment: IconAlignment.end,
                       onPressed: !ready
                           ? null
                           : last
                           ? _save
                           : () => _go(_step + 1),
-                      child: Text(last ? labels.addToLibrary : labels.next),
+                      label: Text(last ? labels.addToLibrary : labels.next),
                     ),
                 ],
               ),
