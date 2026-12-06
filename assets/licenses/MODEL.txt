@@ -1,0 +1,5 @@
+u2netp.onnx contains the U²-Net salient object detection model developed by
+Xuebin Qin and collaborators (https://github.com/xuebinqin/U-2-Net).
+The accompanying U-2-Net.txt reproduces the upstream Apache 2.0 license.
+This ONNX copy comes from the original eShadow-LCE server, which uses rembg.
+SHA-256: 309c8469258dda742793dce0ebea8e6dd393174f89934733ecc8b14c76f4ddd8

@@ -1,0 +1,46 @@
+name: eshadow
+description: Standalone eShadow creator.
+publish_to: none
+version: 0.1.0+1
+environment:
+  sdk: ^3.13.0
+  flutter: ">=3.47.0"
+dependencies:
+  flutter:
+    sdk: flutter
+  file_selector: ^1.0.3
+  path_provider: ^2.1.6
+  image: ^4.5.4
+  # Standalone Material widgets and localized system labels for Flutter desktop.
+  material_ui: ^1.12.0
+  # Ships the CPU inference libraries inside the desktop application.
+  onnxruntime: 1.4.1
+  # Pure-Dart Box2D solves puppet hinges and simultaneous pointer constraints offline.
+  forge2d: ^0.14.2
+  # Accepts photo files dragged from the desktop file manager.
+  desktop_drop: ^0.8.4
+dev_dependencies:
+  flutter_test:
+    sdk: flutter
+  integration_test:
+    sdk: flutter
+flutter:
+  uses-material-design: true
+  assets:
+    - assets/u2netp.onnx
+    - assets/brand/
+    - assets/licenses/
+    - assets/catalog/
+    - assets/catalog/Figures/
+    - assets/catalog/Figures/Erofili/
+    - assets/catalog/Figures/Erotokritos/
+    - assets/catalog/Figures/FroutaLaxanika/
+    - assets/catalog/Figures/MaxiKritis/
+    - assets/catalog/Figures/MobileCreatedFigures/
+    - assets/catalog/Figures/ShadowTheater/
+    - assets/catalog/Sceneries/
+    - assets/catalog/Sceneries/FroutaLaxanika/
+    - assets/catalog/Sceneries/MaxiKritis/
+    - assets/catalog/Sceneries/MobileCreatedSceneries/
+    - assets/catalog/Sceneries/ShadowTheater/
+    - assets/catalog/Sceneries/xmass/
