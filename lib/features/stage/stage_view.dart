@@ -26,6 +26,7 @@ class _StageViewState extends State<StageView>
   final _input = StageInput();
   final _paint = ValueNotifier(0);
   final _images = <CatalogItem, _StageImage>{};
+  final _base = _StageBackground();
   int? _recordedRevision;
   int _previous = 0;
   double _remaining = 0;
@@ -141,6 +142,7 @@ class _StageViewState extends State<StageView>
       image.dispose();
     }
     _paint.dispose();
+    _base.invalidate();
     super.dispose();
   }
 
@@ -166,7 +168,12 @@ class _StageViewState extends State<StageView>
                 _input.scroll(widget.controller, e, scale, _opaqueAt),
             child: RepaintBoundary(
               child: CustomPaint(
-                painter: _StagePainter(widget.controller, _images, _paint),
+                painter: _StagePainter(
+                  widget.controller,
+                  _images,
+                  _paint,
+                  _base,
+                ),
               ),
             ),
           );
@@ -247,10 +254,11 @@ class _StageImage {
 }
 
 class _StagePainter extends CustomPainter {
-  _StagePainter(this.stage, this.images, Listenable repaint)
+  _StagePainter(this.stage, this.images, Listenable repaint, [this.cache])
     : super(repaint: repaint);
   final StageController stage;
   final Map<CatalogItem, _StageImage> images;
+  final _StageBackground? cache;
 
   @override
   void paint(Canvas canvas, Size size) {
@@ -259,35 +267,37 @@ class _StagePainter extends CustomPainter {
     canvas.scale(size.width / stageSize.width);
     final area = Offset.zero & stageSize;
     final paint = Paint()..filterQuality = FilterQuality.low;
-    canvas.drawRect(
-      area,
-      Paint()
-        ..shader = const RadialGradient(
-          radius: 0.9,
-          colors: [Color(0xfffff8dd), Color(0xffe6d5aa)],
-        ).createShader(area),
-    );
+    final base = cache;
+    final bottomBackdrop = stage.backdrop != null && stage.layers.first == null;
+    final backdrop = bottomBackdrop
+        ? images[stage.backdrop]?.info?.image
+        : null;
+    void paintBackground(Canvas canvas) {
+      _gradient(canvas, area);
+      if (backdrop != null) _backdrop(canvas, area);
+    }
+
+    if (base == null) {
+      // Record directly from the artwork, independently of preview resolution.
+      paintBackground(canvas);
+    } else {
+      final image = base.resolve(
+        backdrop,
+        backdrop == null ? 1 : stage.backdropScale,
+        backdrop == null ? 0 : stage.backdropAngle,
+        backdrop != null && stage.backdropMirrored,
+        paintBackground,
+      );
+      canvas.drawImageRect(
+        image,
+        Rect.fromLTWH(0, 0, image.width.toDouble(), image.height.toDouble()),
+        area,
+        paint,
+      );
+    }
     for (final object in stage.layers) {
       if (object == null) {
-        final backdrop = images[stage.backdrop]?.info?.image;
-        if (backdrop == null) continue;
-        final center = area.center;
-        canvas.save();
-        canvas.translate(center.dx, center.dy);
-        canvas.rotate(stage.backdropAngle);
-        canvas.scale(
-          stage.backdropMirrored ? -stage.backdropScale : stage.backdropScale,
-          stage.backdropScale,
-        );
-        canvas.translate(-center.dx, -center.dy);
-        paintImage(
-          canvas: canvas,
-          rect: area,
-          image: backdrop,
-          alignment: Alignment.topCenter,
-          fit: BoxFit.cover,
-        );
-        canvas.restore();
+        if (!bottomBackdrop) _backdrop(canvas, area);
         continue;
       }
       final image = images[object.item]?.info?.image;
@@ -314,7 +324,80 @@ class _StagePainter extends CustomPainter {
     canvas.restore();
   }
 
+  void _gradient(Canvas canvas, Rect area) {
+    canvas.drawRect(
+      area,
+      Paint()
+        ..shader = const RadialGradient(
+          radius: 0.9,
+          colors: [Color(0xfffff8dd), Color(0xffe6d5aa)],
+        ).createShader(area),
+    );
+  }
+
+  void _backdrop(Canvas canvas, Rect area) {
+    final backdrop = images[stage.backdrop]?.info?.image;
+    if (backdrop == null) return;
+    final center = area.center;
+    canvas.save();
+    canvas.translate(center.dx, center.dy);
+    canvas.rotate(stage.backdropAngle);
+    canvas.scale(
+      stage.backdropMirrored ? -stage.backdropScale : stage.backdropScale,
+      stage.backdropScale,
+    );
+    canvas.translate(-center.dx, -center.dy);
+    paintImage(
+      canvas: canvas,
+      rect: area,
+      image: backdrop,
+      alignment: Alignment.topCenter,
+      fit: BoxFit.cover,
+    );
+    canvas.restore();
+  }
+
   @override
   bool shouldRepaint(_StagePainter oldDelegate) =>
       oldDelegate.stage != stage || oldDelegate.images != images;
+}
+
+// Keep the stationary light and bottom backdrop out of the per-frame puppet draw.
+class _StageBackground {
+  ui.Image? _image;
+  (ui.Image?, double, double, bool)? _key;
+
+  ui.Image resolve(
+    ui.Image? backdrop,
+    double scale,
+    double angle,
+    bool mirrored,
+    void Function(Canvas) draw,
+  ) {
+    final key = (backdrop, scale, angle, mirrored);
+    if (_key != key || _image == null) {
+      invalidate();
+      final recorder = ui.PictureRecorder();
+      // The paper light varies slowly. A small texture fits in cache even on software renderers.
+      final width = backdrop == null
+          ? 160
+          : (backdrop.width > 960 ? 1920 : 960);
+      final canvas = Canvas(recorder)..scale(width / stageSize.width);
+      draw(canvas);
+      final picture = recorder.endRecording();
+      try {
+        _image = picture.toImageSync(width, width * 9 ~/ 16);
+        _key = key;
+      } finally {
+        picture.dispose();
+      }
+    }
+    return _image!;
+  }
+
+  void invalidate() {
+    _image?.dispose();
+    _image = null;
+    _key = null;
+  }
 }
