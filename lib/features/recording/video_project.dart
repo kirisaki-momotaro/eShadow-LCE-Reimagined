@@ -59,6 +59,7 @@ class VideoClip {
     'start': start,
     'end': end,
     'minStart': minStart,
+    if (_source.phase != 0) 'phase': _source.phase,
     'maxEnd': maxEnd,
     'timelineStart': timelineStart,
   };
@@ -124,7 +125,7 @@ class VideoProject extends ChangeNotifier {
         jsonDecode(await _manifest.readAsString()) as Map<String, dynamic>;
     final revision = data['revision'];
     final version = data['version'];
-    if ((version != 1 && version != 2 && version != 3) ||
+    if ((version != 1 && version != 2 && version != 3 && version != 4) ||
         revision is! int ||
         revision < 1) {
       throw const FormatException('Invalid video project');
@@ -136,21 +137,39 @@ class VideoProject extends ChangeNotifier {
     if (next < 1) throw const FormatException('Invalid take number');
     final entries = data['clips'] as List;
     final previousEnd = <String, int>{};
+    var legacyTimelineEnd = 0;
     for (int i = 0; i < entries.length; i++) {
       final entry = entries[i];
       final take = entry['take'] as String;
       if (!RegExp(r'^take-[a-zA-Z0-9_-]+$').hasMatch(take))
         throw const FormatException('Invalid take path');
-      final source = sources[take] ??= await _inspect(
+      final media = sources[take] ??= await _inspect(
         File('${_directory.path}/$take/stage.avi'),
       );
-      final start = entry['start'] as int,
-          end = entry['end'] as int,
+      final oldPosition = version == 3
+          ? entry['timelineStart'] as int
+          : legacyTimelineEnd;
+      // Preserve the phase of each clip on the old timeline. At 20→30 fps,
+      // six consecutive one-frame takes occupy nine presentation ticks, not twelve.
+      final source = media.withPhase(
+        version < 4
+            ? (((entry['start'] as int) - oldPosition) * fps) % media.sourceFps
+            : entry['phase'] as int? ?? 0,
+      );
+      // Versions 1–3 measured edit points in the original AVI's frame units.
+      int boundary(String field) {
+        final n = entry[field] as int;
+        if (n < 0) throw const FormatException('Negative frame');
+        return version < 4 ? source.playbackBoundary(n) : n;
+      }
+
+      final start = boundary('start'),
+          end = boundary('end'),
           number = entry['number'] as int;
       final int first, last;
       if (version != 1) {
-        first = entry['minStart'] as int;
-        last = entry['maxEnd'] as int;
+        first = boundary('minStart');
+        last = boundary('maxEnd');
       } else {
         // Old projects kept only visible ranges. Preserve any gap between surviving splits.
         first = previousEnd.containsKey(take) ? start : 0;
@@ -161,22 +180,32 @@ class VideoProject extends ChangeNotifier {
       if (number < 1 ||
           number >= next ||
           first < 0 ||
-          (version != 3 && first < (previousEnd[take] ?? 0)) ||
+          (version < 3 &&
+              source.storedFrameAt(first) < (previousEnd[take] ?? 0)) ||
           start < first ||
           start >= end ||
           end > last ||
           last > source.frameCount) {
         throw const FormatException('Invalid clip range');
       }
-      previousEnd[take] = last;
+      previousEnd[take] = source.storedFrameAt(last);
       final previous = clips.isEmpty ? 0 : clips.last.timelineEnd;
-      final position = version == 3 ? entry['timelineStart'] as int : previous;
+      var position = previous;
+      if (version < 4) {
+        if (oldPosition < legacyTimelineEnd)
+          throw const FormatException('Overlapping clips');
+        position = media.withPhase(0).playbackBoundary(oldPosition);
+        legacyTimelineEnd =
+            oldPosition + (entry['end'] as int) - (entry['start'] as int);
+      } else {
+        position = boundary('timelineStart');
+      }
       if (position < previous) throw const FormatException('Overlapping clips');
       clips.add(
         VideoClip._(take, number, source, start, end, first, last, position),
       );
     }
-    if (version == 3) {
+    if (version >= 3) {
       // Split pieces can be reordered on the timeline, but their source ranges stay disjoint.
       final bySource = clips.toList()
         ..sort((a, b) {
@@ -186,7 +215,10 @@ class VideoProject extends ChangeNotifier {
       for (var i = 1; i < bySource.length; i++) {
         final previous = bySource[i - 1], current = bySource[i];
         if (previous._take == current._take &&
-            previous.maxEnd > current.minStart) {
+            (previous._source.phase == current._source.phase
+                ? previous.maxEnd > current.minStart
+                : previous._source.storedFrameAt(previous.maxEnd) >
+                      current._source.storedFrameAt(current.minStart))) {
           throw const FormatException('Overlapping source ranges');
         }
       }
@@ -199,6 +231,7 @@ class VideoProject extends ChangeNotifier {
     StageRecorder.width,
     StageRecorder.height,
     fps,
+    allowLegacy20: true,
   );
 
   void _set(List<VideoClip> clips, int revision, int next) {
@@ -213,7 +246,7 @@ class VideoProject extends ChangeNotifier {
     final temp = File('${_manifest.path}.pending');
     await temp.writeAsString(
       jsonEncode({
-        'version': 3,
+        'version': 4,
         'revision': revision,
         'nextTake': next,
         'clips': [for (final clip in clips) clip._json()],

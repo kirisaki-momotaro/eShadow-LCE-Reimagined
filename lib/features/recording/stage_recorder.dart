@@ -2,14 +2,14 @@ import 'dart:async';
 import 'dart:io';
 
 import 'package:flutter/foundation.dart';
-import 'package:image/image.dart' as img;
 
 import 'mjpeg_avi.dart';
+import 'recording_jpeg.dart';
 
 class StageRecorder extends ChangeNotifier {
   static const width = 960;
   static const height = 540;
-  static const fps = 20;
+  static const fps = 30;
 
   // A null frame means the canvas still shows its previous revision.
   Future<Uint8List?> Function(bool force)? captureStage;
@@ -45,10 +45,7 @@ class StageRecorder extends ChangeNotifier {
       _clock
         ..reset()
         ..start();
-      _timer = Timer.periodic(
-        const Duration(milliseconds: 1000 ~/ fps),
-        (_) => _tick(),
-      );
+      _schedule(1);
     } catch (e) {
       error = e;
       await _cleanup();
@@ -62,19 +59,29 @@ class StageRecorder extends ChangeNotifier {
 
   File get _temporaryFile => File('${_directory!.path}/stage.avi');
 
-  void _tick() {
-    if (_pending != null) return;
-    final slot = _clock.elapsedMicroseconds * fps ~/ 1000000;
-    _pending = _frame(slot)
-        .catchError((Object e) {
-          error = e;
-        })
-        .whenComplete(() {
-          _pending = null;
-          if (error != null && isRecording) {
-            unawaited(stop().then<void>((_) {}, onError: (Object _) {}));
-          }
-        });
+  void _schedule(int nextSlot) {
+    final deadline = (nextSlot * 1000000 + fps - 1) ~/ fps;
+    _timer = Timer(
+      Duration(microseconds: deadline - _clock.elapsedMicroseconds),
+      () {
+        final current = _clock.elapsedMicroseconds * fps ~/ 1000000;
+        final slot = current < nextSlot ? nextSlot : current;
+        _pending = _frame(slot)
+            .catchError((Object e) {
+              error = e;
+            })
+            .whenComplete(() {
+              _pending = null;
+              if (!isRecording) return;
+              if (error != null) {
+                unawaited(stop().then<void>((_) {}, onError: (Object _) {}));
+              } else {
+                // A slow frame resumes at the nearest wall-clock slot without queuing raw frames.
+                _schedule(slot + 1);
+              }
+            });
+      },
+    );
   }
 
   Future<void> _frame(int slot, {bool force = false}) async {
@@ -85,7 +92,7 @@ class StageRecorder extends ChangeNotifier {
       if (force) throw StateError('The stage has no initial frame');
       await _writer!.holdUntil(slot + 1);
     } else {
-      final jpeg = await compute(_jpeg, pixels);
+      final jpeg = await compute(encodeRecordingJpeg, (pixels, width, height));
       await _writer!.frame(jpeg, slot);
     }
   }
@@ -190,15 +197,3 @@ class StageRecorder extends ChangeNotifier {
     super.dispose();
   }
 }
-
-Uint8List _jpeg(Uint8List rgba) => img.encodeJpg(
-  img.Image.fromBytes(
-    width: StageRecorder.width,
-    height: StageRecorder.height,
-    bytes: rgba.buffer,
-    bytesOffset: rgba.offsetInBytes,
-    numChannels: 4,
-    order: img.ChannelOrder.rgba,
-  ),
-  quality: 85,
-);

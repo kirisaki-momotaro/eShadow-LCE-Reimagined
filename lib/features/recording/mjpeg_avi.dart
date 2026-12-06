@@ -181,16 +181,47 @@ Uint8List _list(String type, List<Uint8List> chunks) {
 
 // Our stage encoder writes this fixed AVI layout. Read one index entry and JPEG at a time.
 class StageAviSource {
-  StageAviSource._(this.file, this.frameCount, this._index);
+  StageAviSource._(
+    this.file,
+    this._storedFrames,
+    this._index,
+    this.sourceFps,
+    this._playbackFps, [
+    this.phase = 0,
+  ]);
   final File file;
-  final int frameCount, _index;
+  final int _storedFrames, _index, sourceFps, _playbackFps;
+  final int phase;
+
+  StageAviSource withPhase(int value) {
+    if (value != 0 && value != _playbackFps % sourceFps) {
+      throw const FormatException('Invalid clip sampling phase');
+    }
+    return value == phase
+        ? this
+        : StageAviSource._(
+            file,
+            _storedFrames,
+            _index,
+            sourceFps,
+            _playbackFps,
+            value,
+          );
+  }
+
+  int storedFrameAt(int frame) => (frame * sourceFps + phase) ~/ _playbackFps;
+  int get frameCount => playbackBoundary(_storedFrames);
+  // A source frame first appears at the next presentation tick at or after its timestamp.
+  int playbackBoundary(int sourceFrame) =>
+      (sourceFrame * _playbackFps + sourceFps - 1 - phase) ~/ sourceFps;
 
   static Future<StageAviSource> inspect(
     File file,
     int width,
     int height,
-    int fps,
-  ) async {
+    int fps, {
+    bool allowLegacy20 = false,
+  }) async {
     final input = await file.open();
     try {
       final header = await input.read(224);
@@ -212,7 +243,7 @@ class StageAviSource {
           word(64) != width ||
           word(68) != height ||
           word(128) != 1 ||
-          word(132) != fps ||
+          (word(132) != fps && !(allowLegacy20 && word(132) == 20)) ||
           word(140) != frameCount ||
           frameCount < 1 ||
           !tag(220, 'movi') ||
@@ -226,7 +257,7 @@ class StageAviSource {
           idx.getUint32(4, Endian.little) != frameCount * 16) {
         throw const FormatException('Invalid AVI seek index');
       }
-      return StageAviSource._(file, frameCount, index);
+      return StageAviSource._(file, frameCount, index, word(132), fps);
     } finally {
       await input.close();
     }
@@ -234,7 +265,8 @@ class StageAviSource {
 
   Future<Uint8List> readFrame(RandomAccessFile input, int frame) async {
     RangeError.checkValidIndex(frame, this, 'frame', frameCount);
-    await input.setPosition(_index + 8 + frame * 16);
+    final storedFrame = storedFrameAt(frame);
+    await input.setPosition(_index + 8 + storedFrame * 16);
     final raw = await input.read(16);
     if (raw.length != 16)
       throw const FormatException('Incomplete AVI seek index');

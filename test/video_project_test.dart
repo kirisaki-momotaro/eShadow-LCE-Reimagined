@@ -187,7 +187,7 @@ void main() {
       await migrated.moveClip(2, 3);
       await migrated.setClipRange(2, 0, 2);
       expect(await migrated.frameAt(2), frames[3]);
-      expect(jsonDecode(await manifest.readAsString())['version'], 3);
+      expect(jsonDecode(await manifest.readAsString())['version'], 4);
     },
   );
 
@@ -207,6 +207,123 @@ void main() {
     expect(await saved.frameAt(8), frames.first);
     expect(img.decodeJpg(await saved.frameAt(6))!.getPixel(0, 0).r, 0);
   });
+
+  test('20 fps takes retain timing, gaps and split limits in a mixed 30 fps project', () async {
+    final oldTake = File('${root.path}/legacy.avi');
+    final writer = await MjpegAvi.open(
+      oldTake,
+      StageRecorder.width,
+      StageRecorder.height,
+      20,
+    );
+    try {
+      for (var i = 0; i < 20; i++) {
+        await writer.frame(frames[i % frames.length], i);
+      }
+      await writer.finish();
+    } finally {
+      await writer.close();
+    }
+    final project = await VideoProject.open(directory: storage);
+    await project.append(oldTake);
+    expect(project.frameCount, 30);
+    final manifest = File('${storage.path}/project.json');
+    final old = jsonDecode(await manifest.readAsString());
+    final firstEntry = old['clips'][0] as Map;
+    old['version'] = 3;
+    old['clips'] = [
+      {
+        ...firstEntry,
+        'start': 1,
+        'end': 5,
+        'minStart': 0,
+        'maxEnd': 5,
+        'timelineStart': 2,
+      },
+      {
+        ...firstEntry,
+        'start': 5,
+        'end': 20,
+        'minStart': 5,
+        'maxEnd': 20,
+        'timelineStart': 6,
+      },
+    ];
+    await manifest.writeAsString(jsonEncode(old));
+    final legacy = await VideoProject.open(directory: storage);
+    expect(legacy.clips.map((c) => (c.start, c.end, c.timelineStart)), [
+      (2, 8, 3),
+      (8, 30, 9),
+    ]);
+    expect(await legacy.frameAt(3), frames[1]);
+    expect(await legacy.frameAt(9), frames[0]);
+    expect(await legacy.frameAt(30), frames[4]);
+    await legacy.append(second);
+    final mixed = await VideoProject.open(directory: storage);
+    expect(mixed.clips.map((c) => c.timelineStart), [3, 9, 31]);
+    expect(await mixed.frameAt(31), frames[3]);
+    expect(jsonDecode(await manifest.readAsString())['version'], 4);
+    final exported = File('${root.path}/mixed.avi');
+    await mixed.exportTo(exported.path);
+    final avi = await StageAviSource.inspect(
+      exported,
+      StageRecorder.width,
+      StageRecorder.height,
+      30,
+    );
+    expect(avi.frameCount, 33);
+    final input = await exported.open();
+    try {
+      for (var i = 0; i < 33; i++) {
+        expect(await avi.readFrame(input, i), await mixed.frameAt(i));
+      }
+    } finally {
+      await input.close();
+    }
+  });
+
+  test(
+    'valid one-frame 20 fps takes migrate together without a rounding overlap',
+    () async {
+      final writer = await MjpegAvi.open(
+        first,
+        StageRecorder.width,
+        StageRecorder.height,
+        20,
+      );
+      await writer.frame(frames.first, 0);
+      await writer.finish();
+      await writer.close();
+      final project = await VideoProject.open(directory: storage);
+      for (var i = 0; i < 6; i++) {
+        await project.append(first);
+      }
+      final manifest = File('${storage.path}/project.json');
+      final json = jsonDecode(await manifest.readAsString());
+      json['version'] = 3;
+      for (var i = 0; i < 6; i++) {
+        final clip = json['clips'][i];
+        clip['end'] = clip['maxEnd'] = 1;
+        clip['timelineStart'] = i;
+      }
+      await manifest.writeAsString(jsonEncode(json));
+      final migrated = await VideoProject.open(directory: storage);
+      expect(migrated.clips, hasLength(6));
+      for (var i = 1; i < 6; i++) {
+        expect(
+          migrated.clips[i].timelineStart,
+          migrated.clips[i - 1].timelineEnd,
+        );
+      }
+      final malformed = jsonDecode(await manifest.readAsString());
+      malformed['clips'][3]['timelineStart'] = 2;
+      await manifest.writeAsString(jsonEncode(malformed));
+      await expectLater(
+        VideoProject.open(directory: storage),
+        throwsFormatException,
+      );
+    },
+  );
 
   test('concurrent windows preserve takes and reject stale edits', () async {
     final a = await VideoProject.open(directory: storage);
