@@ -4,7 +4,7 @@ import 'package:flutter/services.dart';
 import 'package:flutter/widgets.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart'
-    show CheckedPopupMenuItem, IconButton, PopupMenuItem;
+    show CheckedPopupMenuItem, IconButton;
 
 void main() {
   testWidgets('Picks a figure and scenery across tabs and opens the stage', (
@@ -65,15 +65,11 @@ void main() {
       await tester.tap(more);
       await tester.pumpAndSettle();
       expect(
-        tester.getBottomLeft(find.text(title)).dy,
-        lessThan(tester.getTopLeft(more).dy),
+        tester.getCenter(find.text(title)).dy,
+        closeTo(tester.getCenter(find.byTooltip('Done')).dy, 2),
       );
-      await tester.tap(
-        find.ancestor(
-          of: find.text(title),
-          matching: find.byWidgetPredicate((widget) => widget is PopupMenuItem),
-        ),
-      );
+      await tester.ensureVisible(find.text(title));
+      await tester.tap(find.text(title));
       await tester.pumpAndSettle();
     }
 

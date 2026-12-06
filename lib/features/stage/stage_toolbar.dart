@@ -1,11 +1,10 @@
+import 'package:flutter/services.dart';
 import 'package:material_ui/material_ui.dart';
 
 import '../../l10n/studio_strings.dart';
 import 'stage_controller.dart';
 
-enum _StageAction { scenery, help, clear, discard }
-
-class StageToolbar extends StatelessWidget {
+class StageToolbar extends StatefulWidget {
   const StageToolbar({
     super.key,
     required this.controller,
@@ -24,6 +23,26 @@ class StageToolbar extends StatelessWidget {
   final Widget recordingControl;
   final String? recordingStatus;
   final VoidCallback? onDiscard;
+
+  @override
+  State<StageToolbar> createState() => _StageToolbarState();
+}
+
+class _StageToolbarState extends State<StageToolbar> {
+  bool _expanded = false;
+
+  void _close() {
+    if (_expanded) setState(() => _expanded = false);
+  }
+
+  Widget _action(String label, VoidCallback run) => TextButton(
+    style: TextButton.styleFrom(foregroundColor: Colors.white),
+    onPressed: () {
+      _close();
+      run();
+    },
+    child: Text(label),
+  );
 
   void _help(BuildContext context, StudioStrings labels) {
     showDialog<void>(
@@ -59,9 +78,11 @@ class StageToolbar extends StatelessWidget {
     final labels = StudioStrings(locale);
 
     return ListenableBuilder(
-      listenable: controller,
+      listenable: widget.controller,
       builder: (context, child) {
-        final hasScenery = controller.items.any((item) => !item.isFigure);
+        final hasScenery = widget.controller.items.any(
+          (item) => !item.isFigure,
+        );
 
         final colors = Theme.of(context).colorScheme;
         return Container(
@@ -71,104 +92,92 @@ class StageToolbar extends StatelessWidget {
             padding: const EdgeInsets.fromLTRB(12, 6, 12, 10),
             child: Column(
               children: [
-                DecoratedBox(
-                  decoration: BoxDecoration(
-                    color: const Color(0xff2b2b2b),
-                    border: Border.all(color: const Color(0xff545454)),
-                    borderRadius: BorderRadius.circular(36),
-                  ),
-                  child: Padding(
-                    padding: const EdgeInsets.symmetric(
-                      horizontal: 5,
-                      vertical: 4,
-                    ),
-                    child: Wrap(
-                      alignment: WrapAlignment.center,
-                      crossAxisAlignment: WrapCrossAlignment.center,
-                      spacing: 4,
-                      children: [
-                        IconButton(
-                          tooltip: labels.expandStage,
-                          color: colors.onPrimary,
-                          onPressed: onExpand,
-                          icon: const Icon(
-                            Icons.open_in_full_rounded,
-                            size: 20,
+                TapRegion(
+                  onTapOutside: (_) => _close(),
+                  child: CallbackShortcuts(
+                    bindings: {
+                      const SingleActivator(LogicalKeyboardKey.escape): _close,
+                    },
+                    child: AnimatedSize(
+                      duration: const Duration(milliseconds: 160),
+                      curve: Curves.easeOut,
+                      child: DecoratedBox(
+                        decoration: BoxDecoration(
+                          color: const Color(0xff2b2b2b),
+                          border: Border.all(color: const Color(0xff545454)),
+                          borderRadius: BorderRadius.circular(36),
+                        ),
+                        child: Padding(
+                          padding: const EdgeInsets.symmetric(
+                            horizontal: 5,
+                            vertical: 4,
+                          ),
+                          child: Row(
+                            mainAxisSize: MainAxisSize.min,
+                            children: [
+                              IconButton(
+                                tooltip: labels.expandStage,
+                                color: colors.onPrimary,
+                                onPressed: () {
+                                  _close();
+                                  widget.onExpand();
+                                },
+                                icon: const Icon(
+                                  Icons.open_in_full_rounded,
+                                  size: 20,
+                                ),
+                              ),
+                              widget.recordingControl,
+                              if (_expanded)
+                                Flexible(
+                                  child: SingleChildScrollView(
+                                    scrollDirection: Axis.horizontal,
+                                    child: Row(
+                                      mainAxisSize: MainAxisSize.min,
+                                      children: [
+                                        if (hasScenery)
+                                          _action(
+                                            labels.editScenery,
+                                            widget.onEdit,
+                                          ),
+                                        _action(
+                                          labels.stageHelp,
+                                          () => _help(context, labels),
+                                        ),
+                                        if (widget.controller.items.isNotEmpty)
+                                          _action(
+                                            labels.clearStage,
+                                            widget.onClear,
+                                          ),
+                                        if (widget.onDiscard
+                                            case final discard?)
+                                          _action(
+                                            labels.discardRecording,
+                                            discard,
+                                          ),
+                                      ],
+                                    ),
+                                  ),
+                                ),
+                              IconButton(
+                                tooltip: _expanded ? labels.done : labels.more,
+                                color: colors.onPrimary,
+                                onPressed: () =>
+                                    setState(() => _expanded = !_expanded),
+                                icon: Icon(
+                                  _expanded
+                                      ? Icons.close_rounded
+                                      : Icons.more_horiz_rounded,
+                                ),
+                              ),
+                            ],
                           ),
                         ),
-                        recordingControl,
-                        PopupMenuButton<_StageAction>(
-                          tooltip: labels.more,
-                          color: const Color(0xff292929),
-                          elevation: 3,
-                          shape: RoundedRectangleBorder(
-                            borderRadius: BorderRadius.circular(16),
-                            side: const BorderSide(color: Color(0xff505050)),
-                          ),
-                          offset: Offset(
-                            0,
-                            -48.0 *
-                                    (1 +
-                                        (hasScenery ? 1 : 0) +
-                                        (controller.items.isNotEmpty ? 1 : 0) +
-                                        (onDiscard != null ? 1 : 0)) -
-                                16,
-                          ),
-                          icon: Icon(
-                            Icons.more_horiz_rounded,
-                            color: colors.onPrimary,
-                          ),
-                          onSelected: (action) {
-                            switch (action) {
-                              case _StageAction.scenery:
-                                onEdit();
-                              case _StageAction.help:
-                                _help(context, labels);
-                              case _StageAction.clear:
-                                onClear();
-                              case _StageAction.discard:
-                                onDiscard?.call();
-                            }
-                          },
-                          itemBuilder: (context) => [
-                            if (hasScenery)
-                              PopupMenuItem(
-                                value: _StageAction.scenery,
-                                child: Text(
-                                  labels.editScenery,
-                                  style: const TextStyle(color: Colors.white),
-                                ),
-                              ),
-                            PopupMenuItem(
-                              value: _StageAction.help,
-                              child: Text(
-                                labels.stageHelp,
-                                style: const TextStyle(color: Colors.white),
-                              ),
-                            ),
-                            if (controller.items.isNotEmpty)
-                              PopupMenuItem(
-                                value: _StageAction.clear,
-                                child: Text(
-                                  labels.clearStage,
-                                  style: const TextStyle(color: Colors.white),
-                                ),
-                              ),
-                            if (onDiscard != null)
-                              PopupMenuItem(
-                                value: _StageAction.discard,
-                                child: Text(
-                                  labels.discardRecording,
-                                  style: const TextStyle(color: Colors.white),
-                                ),
-                              ),
-                          ],
-                        ),
-                      ],
+                      ),
                     ),
                   ),
                 ),
-                if (recordingStatus case final message?)
+                if (widget.recordingStatus case final message?)
                   Semantics(
                     liveRegion: true,
                     child: Padding(
