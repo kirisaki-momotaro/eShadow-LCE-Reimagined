@@ -1,8 +1,9 @@
 import 'dart:convert';
 import 'dart:io';
 
-import 'package:flutter/services.dart';
 import 'package:flutter/widgets.dart';
+
+import '../../desktop_assets.dart';
 
 const _assetRoot = 'assets/catalog';
 
@@ -126,7 +127,9 @@ class CatalogItem {
   ImageProvider get thumbnailProvider => _provider(thumbnailAsset);
 
   ImageProvider _provider(String asset) {
-    return imagePath == null ? AssetImage(asset) : FileImage(File(asset));
+    return imagePath == null
+        ? ExactAssetImage(asset, bundle: desktopAssets)
+        : FileImage(File(asset));
   }
 }
 
@@ -149,7 +152,7 @@ class FigureJoint {
 }
 
 Future<Map<String, dynamic>> _loadJson(String path) async {
-  return jsonDecode((await rootBundle.loadString(path)).trimLeft())
+  return jsonDecode((await desktopAssets.loadString(path)).trimLeft())
       as Map<String, dynamic>;
 }
 

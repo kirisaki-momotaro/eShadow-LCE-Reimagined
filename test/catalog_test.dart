@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:eshadow/features/library/catalog.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter/widgets.dart';
@@ -54,4 +56,37 @@ void main() {
     expect(puppet.imageProvider, isA<FileImage>());
     expect(puppet.fullScreenScenery, isFalse);
   });
+
+  test('All scenery thumbnails and stage artwork decode', () async {
+    final catalog = await Catalog.load();
+    expect(catalog.sceneries, hasLength(12));
+    for (final item in catalog.sceneries) {
+      expect(
+        await _decode(item.imageProvider),
+        item.imageSize,
+        reason: item.id,
+      );
+      final thumbnail = await _decode(
+        ResizeImage.resizeIfNeeded(420, null, item.thumbnailProvider),
+      );
+      expect(thumbnail.isEmpty, isFalse, reason: item.id);
+    }
+  });
+}
+
+Future<Size> _decode(ImageProvider provider) async {
+  final stream = provider.resolve(ImageConfiguration.empty);
+  final decoded = Completer<Size>();
+  final listener = ImageStreamListener((frame, _) {
+    decoded.complete(
+      Size(frame.image.width.toDouble(), frame.image.height.toDouble()),
+    );
+    frame.dispose();
+  }, onError: (error, stack) => decoded.completeError(error, stack));
+  stream.addListener(listener);
+  try {
+    return await decoded.future;
+  } finally {
+    stream.removeListener(listener);
+  }
 }
