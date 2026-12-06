@@ -1,0 +1,114 @@
+import 'dart:io';
+import 'dart:typed_data';
+
+import 'package:eshadow/features/recording/mjpeg_avi.dart';
+import 'package:eshadow/features/recording/stage_recorder.dart';
+import 'package:eshadow/features/recording/video_project.dart';
+import 'package:flutter_test/flutter_test.dart';
+import 'package:image/image.dart' as img;
+
+void main() {
+  late Directory root, storage;
+  late File first, second;
+  late List<Uint8List> frames;
+  setUp(() async {
+    root = await Directory.systemTemp.createTemp('eshadow-project-test-');
+    storage = Directory('${root.path}/project');
+    first = File('${root.path}/first.avi');
+    second = File('${root.path}/second.avi');
+    final image = img.Image(
+      width: StageRecorder.width,
+      height: StageRecorder.height,
+    );
+    frames = [
+      for (final red in [30, 60, 90, 120, 150])
+        img.encodeJpg(img.fill(image, color: img.ColorRgb8(red, 100, 150))),
+    ];
+    for (final (source, samples) in [
+      (first, frames.take(3)),
+      (second, frames.skip(3)),
+    ]) {
+      final writer = await MjpegAvi.open(
+        source,
+        StageRecorder.width,
+        StageRecorder.height,
+        StageRecorder.fps,
+      );
+      var slot = 0;
+      try {
+        for (final frame in samples) {
+          await writer.frame(frame, slot++);
+        }
+        await writer.finish();
+      } finally {
+        await writer.close();
+      }
+    }
+  });
+  tearDown(() => root.delete(recursive: true));
+
+  test('takes survive restarts, edits and lossless ordered export', () async {
+    final project = await VideoProject.open(directory: storage);
+    await Future.wait([project.append(first), project.append(second)]);
+    await first.delete();
+    await second.delete();
+    expect(project.clips.map((c) => c.takeNumber), [1, 2]);
+    await project.trim(0, 1, 3);
+    await project.split(0, 1);
+    expect(project.clips.map((c) => c.frameCount), [1, 1, 2]);
+    await project.remove(0);
+    expect(project.frameCount, 3);
+    project.dispose();
+    final reopened = await VideoProject.open(directory: storage);
+    addTearDown(reopened.dispose);
+    expect(reopened.clips.map((c) => c.takeNumber), [1, 2]);
+    expect(await reopened.frameAt(0), frames[2]);
+    expect(await reopened.frameAt(2), frames[4]);
+    final export = File('${root.path}/joined.avi');
+    await reopened.exportTo(export.path);
+    final source = await StageAviSource.inspect(
+      export,
+      StageRecorder.width,
+      StageRecorder.height,
+      StageRecorder.fps,
+    );
+    expect(source.frameCount, 3);
+    final input = await export.open();
+    try {
+      for (int i = 0; i < 3; i++) {
+        expect(await source.readFrame(input, i), frames[i + 2]);
+      }
+    } finally {
+      await input.close();
+    }
+    await reopened.remove(0);
+    expect(await reopened.frameAt(0), frames[3]);
+    expect(await storage.list().where((e) => e is Directory).length, 1);
+  });
+
+  test('concurrent windows preserve takes and reject stale edits', () async {
+    final a = await VideoProject.open(directory: storage);
+    final b = await VideoProject.open(directory: storage);
+    addTearDown(a.dispose);
+    addTearDown(b.dispose);
+    await Future.wait([a.append(first), b.append(second)]);
+    await expectLater(a.remove(0), throwsStateError);
+    expect(a.clips.length, 2);
+    final corrupt = File('${root.path}/malformed.avi');
+    await corrupt.writeAsString('not an AVI');
+    await expectLater(a.append(corrupt), throwsFormatException);
+    expect(a.clips.length, 2);
+    final destination = File('${root.path}/existing.avi');
+    await destination.writeAsString('original');
+    await expectLater(
+      a.exportTo(destination.path),
+      throwsA(isA<FileSystemException>()),
+    );
+    expect(await destination.readAsString(), 'original');
+    final folders = await storage.list().where((e) => e is Directory).toList();
+    final source = File('${folders.first.path}/stage.avi');
+    await source.writeAsBytes([0]);
+    await expectLater(a.exportTo(destination.path), throwsFormatException);
+    expect(await destination.readAsString(), 'original');
+  });
+}
