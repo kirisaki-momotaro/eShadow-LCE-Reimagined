@@ -391,10 +391,33 @@ class VideoProject extends ChangeNotifier {
       } finally {
         await writer.close();
       }
+      var finished = temporary;
+      if (output.path.toLowerCase().endsWith('.mp4')) {
+        finished = File('${staging.path}/performance.mp4');
+        final result = await Process.run('ffmpeg', [
+          '-nostdin',
+          '-hide_banner',
+          '-loglevel',
+          'error',
+          '-i',
+          temporary.path,
+          '-an',
+          '-c:v',
+          'libx264',
+          '-pix_fmt',
+          'yuv420p',
+          '-movflags',
+          '+faststart',
+          finished.path,
+        ]);
+        if (result.exitCode != 0) {
+          throw FileSystemException('MP4 encoding failed: ${result.stderr}');
+        }
+      }
       // Claim the name exclusively, including against another exporter finishing at the same time.
       await output.create(exclusive: true);
       try {
-        await temporary.rename(output.path);
+        await finished.rename(output.path);
       } catch (_) {
         await output.delete();
         rethrow;

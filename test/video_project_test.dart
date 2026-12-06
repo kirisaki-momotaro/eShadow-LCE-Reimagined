@@ -48,6 +48,47 @@ void main() {
   });
   tearDown(() => root.delete(recursive: true));
 
+  test('MP4 preserves the edited timeline and black gaps', () async {
+    final project = await VideoProject.open(directory: storage);
+    addTearDown(project.dispose);
+    await project.append(first);
+    await project.append(second);
+    await project.trim(0, 1, 3);
+    final output = File('${root.path}/performance.mp4');
+    await project.exportTo(output.path);
+    final probe = await Process.run('ffprobe', [
+      '-v',
+      'error',
+      '-show_streams',
+      '-of',
+      'json',
+      output.path,
+    ]);
+    expect(probe.exitCode, 0, reason: probe.stderr.toString());
+    final stream = jsonDecode(probe.stdout as String)['streams'].single;
+    expect(stream['codec_name'], 'h264');
+    expect(stream['nb_frames'], '5');
+    expect(stream['avg_frame_rate'], '${VideoProject.fps}/1');
+    final decoded = await Process.run('ffmpeg', [
+      '-v',
+      'error',
+      '-i',
+      output.path,
+      '-vf',
+      'scale=1:1',
+      '-f',
+      'rawvideo',
+      '-pix_fmt',
+      'rgb24',
+      '-',
+    ], stdoutEncoding: null);
+    expect(decoded.exitCode, 0, reason: decoded.stderr.toString());
+    final pixels = decoded.stdout as List<int>;
+    expect(pixels.take(3), everyElement(lessThan(6)));
+    expect(pixels[3], closeTo(60, 6));
+    expect(pixels[12], closeTo(150, 6));
+  }, skip: !_hasVideoTools());
+
   test('takes survive restarts, edits and lossless ordered export', () async {
     final project = await VideoProject.open(directory: storage);
     await Future.wait([project.append(first), project.append(second)]);
@@ -192,4 +233,15 @@ void main() {
     await expectLater(a.exportTo(destination.path), throwsFormatException);
     expect(await destination.readAsString(), 'original');
   });
+}
+
+bool _hasVideoTools() {
+  try {
+    return [
+      'ffmpeg',
+      'ffprobe',
+    ].every((tool) => Process.runSync(tool, ['-version']).exitCode == 0);
+  } on ProcessException {
+    return false;
+  }
 }
