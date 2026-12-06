@@ -2,6 +2,7 @@ import 'dart:math' as math;
 import 'dart:typed_data';
 import 'dart:ui' as ui;
 
+import 'package:flutter/services.dart' show HardwareKeyboard;
 import 'package:flutter/widgets.dart';
 
 import '../library/catalog.dart';
@@ -167,11 +168,14 @@ class _StageViewState extends State<StageView>
               e,
               scale,
               _opaqueAt,
+              contextMenu: HardwareKeyboard.instance.isShiftPressed,
               onMenu: widget.onSceneryMenu,
               onFocus: widget.onSceneryFocusChanged,
             ),
-            onPointerMove: (e) => _input.move(widget.controller, e, scale),
-            onPointerUp: (e) => _input.up(widget.controller, e.pointer),
+            onPointerMove: (e) =>
+                _input.move(widget.controller, e, scale, _opaqueAt),
+            onPointerUp: (e) =>
+                _input.up(widget.controller, e.pointer, timeStamp: e.timeStamp),
             onPointerCancel: (e) =>
                 _input.up(widget.controller, e.pointer, cancelled: true),
             onPointerSignal: (e) =>

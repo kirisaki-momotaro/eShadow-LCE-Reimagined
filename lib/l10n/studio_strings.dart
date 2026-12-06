@@ -78,12 +78,12 @@ class StudioStrings {
     'Διάλεξε στοιχεία από τις Φιγούρες ή τα Σκηνικά για να στήσεις τη σκηνή.',
   );
   String get stageHint => _text(
-    'Drag the figures and props to move them on stage.',
-    'Σύρε τις φιγούρες και τα αντικείμενα για να τα μετακινήσεις στη σκηνή.',
+    'Drag figures and props to move them. Right-click or tap with two fingers to flip.',
+    'Σύρε τις φιγούρες και τα αντικείμενα για να τα μετακινήσεις. Κάνε δεξί κλικ ή πάτησε με δύο δάχτυλα για κατοπτρισμό.',
   );
   String get sceneryGestureHint => _text(
-    'Scroll or pinch to resize scenery. Drag with the right mouse button or twist with two fingers to turn it.',
-    'Άλλαξε το μέγεθος των σκηνικών με τη ροδέλα ή με δύο δάχτυλα. Για περιστροφή, σύρε με πατημένο το δεξί κουμπί ή στρίψε με δύο δάχτυλα.',
+    'Scroll or pinch to resize scenery. Drag with the right mouse button or twist with two fingers to turn it. Shift + right-click or touch and hold for scenery options.',
+    'Άλλαξε το μέγεθος των σκηνικών με τη ροδέλα ή με δύο δάχτυλα. Για περιστροφή, σύρε με το δεξί κουμπί ή στρίψε με δύο δάχτυλα. Άνοιξε τις επιλογές σκηνικού με Shift + δεξί κλικ ή παρατεταμένο πάτημα.',
   );
   String get selectScenery => _text('Select scenery', 'Επιλογή σκηνικού');
   String get smaller => _text('Smaller', 'Μικρότερο');
