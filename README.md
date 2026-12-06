@@ -56,7 +56,7 @@ flowchart LR
 
 Drag a puppet by the head, hand, or another part. When you let go, it hangs from the point you held. On a touchscreen, different fingers can hold different puppets. Open **More → Stage layers** to change what appears in front or remove an item. Use **Expand stage** to perform full-screen and **Esc** to return.
 
-**3. Record and edit.** Press **Record**, perform the scene, then stop. Open **Video editor**. Drag either edge of a take to trim it or drag its middle to move it. Place the playhead and choose **Split here** to cut. Gaps play as black frames. **Record another take** takes you back to the stage, and the next recording is appended to the project.
+**3. Record and edit.** Press **Record**, perform the scene, then stop. The saved-take confirmation keeps the stage in place, so you can start another take immediately. Open **Video editor**. Drag either edge of a take to trim it or drag its middle to move it. Place the playhead and choose **Split here** to cut. Gaps play as black frames. **Record another take** takes you back to the stage, and the next recording is appended to the project.
 
 ![Video editor showing a performance preview and its editable timeline](docs/images/video-editor.webp)
 
@@ -76,7 +76,7 @@ flowchart LR
 
 1. Choose **Figures → Create a figure** and drop a JPEG or PNG onto the builder. Give the figure a name. Use **Crop photo** if needed.
 2. Keep the original or choose **Remove background**. Under **Clean up**, erase leftover background or brush back a detail you want to keep. All processing happens on the device.
-3. Draw around each moving piece and lift to add it to the tray. Remove a piece from the tray to try again. A one-piece puppet can use the whole image.
+3. Draw around each moving piece and lift to add it to the tray. Tap a thumbnail to highlight its outline on the drawing. Use the × on that thumbnail to remove the piece and cut it again. A one-piece puppet can use the whole image.
 4. Drag pieces together and tap where they overlap to add a joint. Tap a joint to remove it. Moving a piece brings it forward. Right-click it or press and hold to send it behind the others. **Back** and **Next** preserve the draft. Save the connected puppet to your library.
 
 To create scenery, start from **Scenery**. Import and clean up the image, then save it as a backdrop or movable prop.
