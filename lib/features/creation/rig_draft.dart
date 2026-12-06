@@ -77,6 +77,28 @@ class RigDraft {
     return found;
   }
 
+  List<int> piecesAt(Offset position, {bool Function(Offset)? isOpaque}) => [
+    for (var i = pieces.length - 1; i >= 0; i--)
+      if (pieces[i].contains(position - pieces[i].translation) &&
+          (isOpaque?.call(position - pieces[i].translation) ?? true))
+        i,
+  ];
+
+  bool joinAt(Offset position, {bool Function(Offset)? isOpaque}) {
+    final hits = piecesAt(position, isOpaque: isOpaque);
+    for (var a = 0; a < hits.length; a++) {
+      for (var b = a + 1; b < hits.length; b++) {
+        if (addJoint(hits[b], hits[a], position)) return true;
+      }
+    }
+    return false;
+  }
+
+  Rect componentBounds(int index) =>
+      _component(index)
+          .map((i) => pieces[i].bounds.shift(pieces[i].translation))
+          .reduce((a, b) => a.expandToInclude(b));
+
   void movePiece(int index, Offset delta) {
     for (final i in _component(index)) {
       pieces[i].translation += delta;
@@ -99,6 +121,18 @@ class RigDraft {
       ),
     );
     return true;
+  }
+
+  Offset jointPosition(RigJoint joint) {
+    final p = pieces[joint.parent];
+    return p.bounds.topLeft + p.translation + joint.parentAnchor;
+  }
+
+  int? jointAt(Offset position, double radius) {
+    for (var i = joints.length - 1; i >= 0; i--) {
+      if ((position - jointPosition(joints[i])).distance <= radius) return i;
+    }
+    return null;
   }
 
   void removeJoint(int index) => joints.removeAt(index);

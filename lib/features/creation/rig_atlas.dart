@@ -52,6 +52,16 @@ Future<(Uint8List, Map<String, dynamic>)> renderRigAtlas(
   );
   final parts = <Map<String, dynamic>>[];
   Map<String, int> point(Offset p) => {'x': p.dx.round(), 'y': p.dy.round()};
+  Offset rounded(Offset p) =>
+      Offset(p.dx.roundToDouble(), p.dy.roundToDouble());
+  Offset savedAnchor(RigJoint joint, int part) {
+    final piece = draft.pieces[part];
+    // Round one world pivot for both pieces so subpixel drags survive integer export.
+    return rects[part].topLeft +
+        rounded(draft.jointPosition(joint)) -
+        rounded(piece.bounds.topLeft + piece.translation);
+  }
+
   for (var i = 0; i < draft.pieces.length; i++) {
     final part = draft.pieces[i], rect = rects[i];
     final mask = img.Image(
@@ -102,10 +112,8 @@ Future<(Uint8List, Map<String, dynamic>)> renderRigAtlas(
           {
             'figurePart1': draft.pieces[j.parent].name,
             'figurePart2': draft.pieces[j.child].name,
-            'figurePart1Anchor': point(
-              rects[j.parent].topLeft + j.parentAnchor,
-            ),
-            'figurePart2Anchor': point(rects[j.child].topLeft + j.childAnchor),
+            'figurePart1Anchor': point(savedAnchor(j, j.parent)),
+            'figurePart2Anchor': point(savedAnchor(j, j.child)),
           },
       ],
     },
