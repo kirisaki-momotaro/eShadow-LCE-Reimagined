@@ -15,7 +15,7 @@ void main() {
   });
 
   test(
-    'Unity-scale gravity and turn speed remain consistent for a fast grab',
+    'authored scale, silhouette inertia and turn speed survive a fast grab',
     () {
       final figure = catalog.byId('Karagkiozis')!;
       final stage = StageController()..addFigure(figure);
@@ -24,11 +24,14 @@ void main() {
       final scale = part.size.width / part.source.width;
       expect(
         part.body.gravityOverride!.y / scale / figure.pixelsPerUnit,
-        closeTo(9.81, 0.001),
+        closeTo(14.7, 0.001),
       );
       expect(part.body.mass, closeTo(1, 0.001));
       part.applySilhouette((p) => p.dx > part.source.center.dx);
-      expect(part.body.sweep.localCenter.x, closeTo(part.size.width / 4, 0.015));
+      expect(
+        part.body.sweep.localCenter.x,
+        closeTo(part.size.width / 4, 0.015),
+      );
       final position = part.body.position;
       expect(stage.grab(1, Offset(position.x, position.y)), isTrue);
       stage.drag(1, const Offset(15, 1));
@@ -82,12 +85,17 @@ void main() {
       expect((body.angle - swingAngle).abs(), greaterThan(0.15));
       stage.release(1);
       final released = body.position.clone();
-      final releasedAngle = body.angle;
-      for (int i = 0; i < 120; i++) {
+      final localGrip = physics.Vector2(
+        part.size.width * 0.15,
+        -part.size.height * 0.38,
+      );
+      final support = body.worldPoint(localGrip);
+      for (int i = 0; i < 600; i++) {
         stage.step();
       }
-      expect(body.position.distanceTo(released), 0);
-      expect(body.angle, releasedAngle);
+      expect(body.position.distanceTo(released), greaterThan(0.01));
+      expect(body.worldPoint(localGrip).distanceTo(support), lessThan(0.005));
+      expect(stage.moving, isFalse);
     },
   );
   testWidgets('stage canvas tracks two touches independently', (tester) async {
@@ -131,7 +139,7 @@ void main() {
     expect(bodies.last.position.x, lessThan(before.last.dx - 0.75));
     await left.up();
     await right.cancel();
-    await tester.pump();
+    await tester.pumpAndSettle(const Duration(milliseconds: 20));
     expect(stage.moving, isFalse);
     await tester.pumpWidget(const SizedBox());
   });
@@ -176,6 +184,9 @@ void main() {
         lessThan(0.03),
       );
       stage.releaseAll();
+      for (int i = 0; i < 1000 && stage.moving; i++) {
+        stage.step();
+      }
       expect(stage.moving, isFalse);
 
       stage.setBackdrop(

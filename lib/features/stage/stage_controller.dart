@@ -8,6 +8,8 @@ import '../library/catalog.dart';
 
 const stageSize = Size(16, 9);
 const stageTimeStep = 0.02;
+const _gravity = 14.7;
+const _substeps = 2;
 
 physics.Vector2 _vector(Offset p) => physics.Vector2(p.dx, p.dy);
 
@@ -64,6 +66,7 @@ class StageObject {
   final CatalogItem item;
   final List<StagePart> parts;
   bool pinned = false;
+  _Grip? _support;
 }
 
 class StageController extends ChangeNotifier {
@@ -71,11 +74,11 @@ class StageController extends ChangeNotifier {
     // Unity's Physics2DSettings uses 20/10 solver iterations and 360 degrees/s.
     physics.velocityIterations = 20;
     physics.positionIterations = 10;
-    physics.maxRotation = 2 * math.pi * stageTimeStep;
+    physics.maxRotation = 2 * math.pi * stageTimeStep / _substeps;
     physics.maxRotationSquared = physics.maxRotation * physics.maxRotation;
   }
 
-  final _world = physics.World(physics.Vector2(0, 9.81));
+  final _world = physics.World(physics.Vector2(0, _gravity));
   final _grabs = <int, _Grip>{};
   final objects = <StageObject>[];
   CatalogItem? backdrop;
@@ -181,6 +184,7 @@ class StageController extends ChangeNotifier {
         release(pointer);
       }
       if (selectedProp == object) selectedProp = null;
+      _removeSupport(object);
       objects.remove(object);
       for (final body in bodies) {
         _world.destroyBody(body);
@@ -209,7 +213,7 @@ class StageController extends ChangeNotifier {
     double scale,
     Offset center, {
     bool scenery = false,
-    double gravity = 9.81,
+    double gravity = _gravity,
   }) {
     final size = source.size * scale;
     final body = _world.createBody(
@@ -217,8 +221,8 @@ class StageController extends ChangeNotifier {
         type: physics.BodyType.dynamic,
         isAwake: false,
         position: _vector(center),
-        linearDamping: 0.6,
-        angularDamping: 0.8,
+        linearDamping: 1.8,
+        angularDamping: 2.0,
         gravityOverride: physics.Vector2(0, scenery ? 0 : gravity),
         fixedRotation: scenery,
       ),
@@ -251,7 +255,7 @@ class StageController extends ChangeNotifier {
         p.source,
         scale,
         origin + center * scale,
-        gravity: 9.81 * item.pixelsPerUnit * scale,
+        gravity: _gravity * item.pixelsPerUnit * scale,
       );
     }
     for (final j in item.joints) {
@@ -259,14 +263,21 @@ class StageController extends ChangeNotifier {
       final b = parts[j.part2]!;
       final def = physics.RevoluteJointDef()
         ..bodyA = a.body
-        ..bodyB = b.body;
+        ..bodyB = b.body
+        // Friction at a puppet rivet resists relative spin while allowing it to bend.
+        ..enableMotor = true
+        ..motorSpeed = 0
+        ..maxMotorTorque =
+            0.25 *
+            (a.body.mass + b.body.mass) *
+            math.min(a.size.longestSide, b.size.longestSide);
       def.localAnchorA.setFrom(
         _vector(j.anchor1 * scale - a.size.center(Offset.zero)),
       );
       def.localAnchorB.setFrom(
         _vector(j.anchor2 * scale - b.size.center(Offset.zero)),
       );
-      _world.createJoint(physics.RevoluteJoint(def));
+      _world.createJoint(_PuppetHinge(def));
     }
     objects.add(StageObject(item, parts.values.toList()));
     notifyListeners();
@@ -297,12 +308,8 @@ class StageController extends ChangeNotifier {
     if (hit == null) return false;
     final (object, part) = hit;
     if (object.pinned) return false;
-    final anchor = _world.createBody(
-      physics.BodyDef(
-        type: physics.BodyType.kinematic,
-        position: _vector(point),
-      ),
-    );
+    _removeSupport(object);
+    final anchor = _world.createBody(physics.BodyDef(position: _vector(point)));
     late physics.Joint joint;
     final alreadyHeld = _grabs.values.any((grip) => grip.object == object);
     if (alreadyHeld) {
@@ -318,7 +325,7 @@ class StageController extends ChangeNotifier {
     } else {
       final grip = physics.RevoluteJointDef()
         ..initialize(anchor, part.body, _vector(point));
-      joint = physics.RevoluteJoint(grip);
+      joint = _PuppetHinge(grip);
     }
     _world.createJoint(joint);
     _grabs[pointer] = _Grip(object, joint, point);
@@ -344,29 +351,88 @@ class StageController extends ChangeNotifier {
   void drag(int pointer, Offset point) {
     final grip = _grabs[pointer];
     if (grip == null) return;
-    final wasAsleep = !grip.joint.bodyB.isAwake;
-    grip.target = Offset(
+    final target = Offset(
       point.dx.clamp(0, stageSize.width),
       point.dy.clamp(0, stageSize.height),
     );
-    grip.joint.bodyB.setAwake(true);
+    final wasAsleep = !grip.joint.bodyB.isAwake;
+    final joint = grip.joint;
+    if (joint is physics.MouseJoint) {
+      joint.bodyA.setTransform(_vector(target), 0);
+      joint.setTarget(_vector(target));
+    } else {
+      _moveHardGrip(grip, target);
+    }
+    grip.target = target;
+    joint.bodyB.setAwake(true);
     if (wasAsleep) notifyListeners();
+  }
+
+  void _moveHardGrip(_Grip grip, Offset target) {
+    final joint = grip.joint;
+    // Move the entire rig into the hand's reference frame immediately. Its
+    // inertia from changes in hand velocity is applied on the physics tick.
+    final delta = _vector(target) - joint.anchorB;
+    for (final part in grip.object.parts) {
+      final body = part.body;
+      body.setTransform(body.position + delta, body.angle);
+      body.setAwake(true);
+    }
+    joint.bodyA.setTransform(_vector(target), 0);
+    grip.travel += target - grip.target;
+  }
+
+  void _removeSupport(StageObject object) {
+    final support = object._support;
+    if (support != null) {
+      _world.destroyBody(support.joint.bodyA);
+      object._support = null;
+    }
+  }
+
+  void _makeHardGrip(_Grip grip, {bool followHand = false}) {
+    final old = grip.joint;
+    if (old is! physics.MouseJoint) return;
+    final attached = old.anchorB;
+    final anchor = old.bodyA;
+    _world.destroyJoint(old);
+    anchor.setTransform(attached, 0);
+    final finger = grip.target;
+    grip.target = Offset(attached.x, attached.y);
+    final def = physics.RevoluteJointDef()
+      ..initialize(anchor, old.bodyB, attached);
+    grip.joint = _PuppetHinge(def);
+    _world.createJoint(grip.joint);
+    if (followHand) {
+      _moveHardGrip(grip, finger);
+      grip.target = finger;
+    }
   }
 
   void release(int pointer) {
     final grip = _grabs.remove(pointer);
     if (grip == null) return;
-    final joint = grip.joint;
-    _world.destroyJoint(joint);
-    _world.destroyBody(joint.bodyA);
-    // Put down the puppet in its last pose when the last hand lets go.
     final object = grip.object;
-    final stillHeld = _grabs.values.any((other) => other.object == object);
-    if (!stillHeld) {
-      for (final part in object.parts) {
-        part.body.setAwake(false);
+    final wasAsleep = !grip.joint.bodyB.isAwake;
+    if (grip.travel != Offset.zero) _updateInertia(grip);
+    final remaining = _grabs.values.where((other) => other.object == object);
+    if (object.item.isFigure && remaining.isEmpty) {
+      // Leave one support at the released pin. All connected limbs keep their momentum.
+      _makeHardGrip(grip);
+      object._support = grip;
+    } else {
+      _world.destroyBody(grip.joint.bodyA);
+      if (remaining.isNotEmpty &&
+          !remaining.any((g) => g.joint is _PuppetHinge)) {
+        _makeHardGrip(remaining.first, followHand: true);
+      }
+      if (remaining.isEmpty) {
+        for (final part in object.parts) {
+          part.body.setAwake(false);
+        }
       }
     }
+    if (wasAsleep && moving) notifyListeners();
   }
 
   void releaseAll() {
@@ -378,6 +444,7 @@ class StageController extends ChangeNotifier {
   void clear() {
     releaseAll();
     for (final object in objects) {
+      _removeSupport(object);
       for (final part in object.parts) {
         _world.destroyBody(part.body);
       }
@@ -387,26 +454,67 @@ class StageController extends ChangeNotifier {
     setBackdrop(null);
   }
 
-  void step() {
-    for (final grip in _grabs.values) {
-      final anchor = grip.joint.bodyA;
-      final velocity = (_vector(grip.target) - anchor.position) / stageTimeStep;
-      // Coalesced mouse/touch events may jump across the canvas in one tick.
-      final limit = stageSize.width * 1.5;
-      if (velocity.length > limit) velocity.scale(limit / velocity.length);
-      anchor.linearVelocity = velocity;
-      final joint = grip.joint;
-      if (joint is physics.MouseJoint) {
-        joint.setTarget(anchor.position + velocity * stageTimeStep);
+  void _updateInertia(_Grip grip) {
+    if (grip.joint is! _PuppetHinge || !grip.object.item.isFigure) return;
+    final velocity = grip.travel == Offset.zero
+        ? grip.handVelocity * 0.96
+        : _vector(grip.travel) / stageTimeStep;
+    if (velocity.length2 < 0.0001) velocity.setZero();
+    const limit = 12.0;
+    if (velocity.length > limit) velocity.scale(limit / velocity.length);
+    // An accelerating hand makes freely hanging pieces lag in its local frame.
+    final impulse = grip.handVelocity - velocity;
+    if (impulse.length2 > 0) {
+      for (final part in grip.object.parts) {
+        part.body.linearVelocity += impulse;
       }
     }
-    _world.stepDt(stageTimeStep);
+    grip.handVelocity = velocity;
+    grip.travel = Offset.zero;
+  }
+
+  void step() {
+    for (final grip in _grabs.values) {
+      _updateInertia(grip);
+    }
+    for (var i = 0; i < _substeps; i++) {
+      _world.stepDt(stageTimeStep / _substeps);
+    }
   }
 }
 
 class _Grip {
   _Grip(this.object, this.joint, this.target);
   final StageObject object;
-  final physics.Joint joint;
+  physics.Joint joint;
   Offset target;
+  Offset travel = Offset.zero;
+  physics.Vector2 handVelocity = physics.Vector2.zero();
+}
+
+// Forge2D 0.14's revolute velocity solver uses an affine Matrix3.solve2, which
+// adds an impulse even at rest. Its friction joint solves the same two anchor
+// velocities with a symmetric Matrix2. Keep the revolute position correction.
+class _PuppetHinge extends physics.RevoluteJoint {
+  _PuppetHinge(physics.RevoluteJointDef def)
+    : velocity = physics.FrictionJoint(
+        physics.FrictionJointDef()
+          ..bodyA = def.bodyA
+          ..bodyB = def.bodyB
+          ..localAnchorA.setFrom(def.localAnchorA)
+          ..localAnchorB.setFrom(def.localAnchorB)
+          ..maxForce = double.infinity
+          ..maxTorque = def.maxMotorTorque,
+      ),
+      super(def);
+  final physics.FrictionJoint velocity;
+  @override
+  void initVelocityConstraints(physics.SolverData data) {
+    super.initVelocityConstraints(data);
+    velocity.initVelocityConstraints(data);
+  }
+
+  @override
+  void solveVelocityConstraints(physics.SolverData data) =>
+      velocity.solveVelocityConstraints(data);
 }
